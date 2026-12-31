@@ -19,10 +19,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-    env:
-      # The published CLI the app is checked against. Update both together.
-      CLI_VERSION: 0.5.8
-      CLI_SHA256: e6270dd099cfb7154031060ecdc1d11f3c3824d61008339f066549ad03f4915f
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,12 +30,8 @@ jobs:
 
       - name: Download the CLI
         run: |
-          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/kedvio.tar.gz" \
-            "https://github.com/chitrank2050/kedvio/releases/download/v$CLI_VERSION/kedvio-aarch64-apple-darwin.tar.gz"
-          echo "$CLI_SHA256  $RUNNER_TEMP/kedvio.tar.gz" | shasum -a 256 --check
-          mkdir "$RUNNER_TEMP/cli"
-          tar -xzf "$RUNNER_TEMP/kedvio.tar.gz" -C "$RUNNER_TEMP/cli"
-          echo "KEDVIO_CLI=$(find "$RUNNER_TEMP/cli" -type f -name kedvio)" >> "$GITHUB_ENV"
+          cli=$(sh scripts/fetch-cli.sh "$RUNNER_TEMP/cli")
+          echo "KEDVIO_CLI=$cli" >> "$GITHUB_ENV"
 
       - name: Check the CLI answers the way the app expects
         run: python3 Tests/check-cli-contract.py "$KEDVIO_CLI"

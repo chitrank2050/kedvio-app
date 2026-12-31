@@ -2,7 +2,7 @@
 
 ## Set up
 
-You need macOS 14 or newer, a Swift 6 toolchain, [Homebrew](https://brew.sh) and the [`kedvio` command](../README.md#1-install-the-command). Xcode isn't required; its Command Line Tools are enough (`xcode-select --install`).
+You need macOS 14 or newer, a Swift 6 toolchain, [Homebrew](https://brew.sh) and the [`kedvio` command](https://github.com/chitrank2050/kedvio#quickstart). Xcode isn't required; its Command Line Tools are enough (`xcode-select --install`).
 
 ```sh
 sh scripts/setup.sh
@@ -15,15 +15,16 @@ The build copies the one on your `PATH` into the app, so first run can install i
 
 ## Scripts
 
-| Command                                                      | What it does                                              |
-| :----------------------------------------------------------- | :-------------------------------------------------------- |
-| `sh scripts/setup.sh`                                        | Installs the missing tools and the Git hooks              |
-| `sh scripts/install-local.sh`                                | Tests, builds, installs and opens the app                 |
-| `sh scripts/build-local.sh <folder>`                         | Builds the app into a folder and leaves the installed one |
-| `sh scripts/test.sh`                                         | Runs the tests; `--filter Name` runs some of them         |
-| `sh scripts/lint.sh`                                         | Runs every formatting and lint check                      |
-| `sh scripts/lint.sh --fix`                                   | Formats every file, then checks                           |
-| `python3 Tests/check-cli-contract.py "$(command -v kedvio)"` | Checks the command still answers the way the app expects  |
+| Command                                                      | What it does                                                        |
+| :----------------------------------------------------------- | :------------------------------------------------------------------ |
+| `sh scripts/setup.sh`                                        | Installs the missing tools and the Git hooks                        |
+| `sh scripts/install-local.sh`                                | Tests, builds, installs and opens the app                           |
+| `sh scripts/build-local.sh <folder>`                         | Builds the app into a folder and leaves the installed one           |
+| `sh scripts/test.sh`                                         | Runs the tests; `--filter Name` runs some of them                   |
+| `sh scripts/lint.sh`                                         | Runs every formatting and lint check                                |
+| `sh scripts/lint.sh --fix`                                   | Formats every file, then checks                                     |
+| `sh scripts/release.sh <version>`                            | Makes the files of a [release](RELEASING.md), and publishes nothing |
+| `python3 Tests/check-cli-contract.py "$(command -v kedvio)"` | Checks the command still answers the way the app expects            |
 
 ## Formatting and lint
 

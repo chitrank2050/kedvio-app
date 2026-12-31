@@ -43,6 +43,10 @@ plutil -insert CFBundleVersion -string "$app_version" "$plist"
 if [ -n "${KEDVIO_FEED_URL:-}" ]; then
     plutil -insert SUFeedURL -string "$KEDVIO_FEED_URL" "$plist"
     plutil -insert SUPublicEDKey -string "${KEDVIO_UPDATE_KEY:?KEDVIO_FEED_URL needs KEDVIO_UPDATE_KEY, the public signing key}" "$plist"
+    # The feed must be signed too, name this app, and nothing is unpacked before its signature is checked.
+    plutil -insert SURequireSignedFeed -bool true "$plist"
+    plutil -insert SUVerifyUpdateBeforeExtraction -bool true "$plist"
+    plutil -insert SURequireFeedBundleIdentifier -bool true "$plist"
     # AppUpdater does the daily check; installing always waits for the person.
     plutil -insert SUEnableAutomaticChecks -bool false "$plist"
     plutil -insert SUAllowsAutomaticUpdates -bool false "$plist"

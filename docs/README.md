@@ -19,4 +19,5 @@ The guides for the app and the `kedvio` command are kept together, in the comman
 - [Development](DEVELOPMENT.md): build, test, debug and the checks that run
 - [Architecture](ARCHITECTURE.md): how the app and the command fit together, and where things are
 - [Design](../DESIGN.md): layout, type, color and accessibility
+- [Releasing](RELEASING.md): how a new version reaches people
 - [Contributing](../CONTRIBUTING.md): what to check before a pull request

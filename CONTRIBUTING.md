@@ -4,7 +4,7 @@ Thanks for helping. For anything larger than a small fix, open an issue first so
 
 ## Set up
 
-You need macOS 14 or newer, a Swift 6 toolchain, [Homebrew](https://brew.sh) and the [`kedvio` command](README.md#1-install-the-command).
+You need macOS 14 or newer, a Swift 6 toolchain, [Homebrew](https://brew.sh) and the [`kedvio` command](https://github.com/chitrank2050/kedvio#quickstart).
 
 ```sh
 sh scripts/setup.sh

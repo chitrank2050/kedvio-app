@@ -23,25 +23,28 @@ Agents often read far more than they need: whole files, long logs, the same line
 
 ## Install
 
-You need a Mac with Apple Silicon, macOS 14 or newer, and Xcode's Command Line Tools (`xcode-select --install`). There is no download yet, so you build the app yourself.
-
-### 1. Install the command
+You need a Mac with Apple Silicon and macOS 14 or newer. Paste this into Terminal:
 
 ```sh
-curl -fsSL https://github.com/chitrank2050/kedvio/raw/main/scripts/install.sh | sh
+curl -fsSL https://github.com/chitrank2050/kedvio-app/raw/main/scripts/install.sh | sh
 ```
 
-### 2. Build the app
+It downloads the [latest release](https://github.com/chitrank2050/kedvio-app/releases/latest), checks it, puts Kedvio in the Applications folder in your home folder and opens it. If you already have it in the main Applications folder, it is updated there. You also need Claude Code, Codex or OpenCode. In setup, choose the agents to use. **Continue** installs the `kedvio` command in `~/.local/bin` if you don't have it, then shows you each change to your agents' settings before it's made.
 
-```sh
-git clone https://github.com/chitrank2050/kedvio-app.git
-cd kedvio-app
-sh scripts/install-local.sh
-```
+An **Update** button appears in the app when there is a new version.
 
-This runs the tests, installs the app at `~/Applications/Kedvio.app` and opens it. Setup then asks which agents to use, and shows you every change before it's made.
+To remove Kedvio, run `~/.local/bin/kedvio uninstall` in Terminal (or `kedvio uninstall`, if you installed the command another way), then quit the app and move it from Applications to the Trash. [Undo and uninstall](https://github.com/chitrank2050/kedvio/blob/main/docs/content/getting-started/undo.md) lists what that removes and what stays.
 
-To update, run `git pull` and the last line again. Your settings and history stay. To remove it, see [Undo and uninstall](https://github.com/chitrank2050/kedvio/blob/main/docs/content/getting-started/undo.md).
+<details>
+<summary>Download it yourself instead</summary>
+
+1. Download `Kedvio.dmg` from the [latest release](https://github.com/chitrank2050/kedvio-app/releases/latest), open it and drag Kedvio to Applications.
+2. Open Kedvio. macOS says it can't check the app, because Kedvio isn't registered with Apple. Close that message.
+3. Go to **System Settings › Privacy & Security**, scroll down and choose **Open Anyway**. Confirm, and enter your Mac's password if it asks. If the button isn't there, open Kedvio once more and look again.
+
+You can also [build it from source](docs/DEVELOPMENT.md).
+
+</details>
 
 ## What you can do
 
@@ -58,7 +61,7 @@ Savings are estimates of text your agents didn't have to read. They [aren't a me
 
 ## What it changes
 
-Nothing, until you agree. Before the app turns something on or off for an agent, it lists the files involved. The `kedvio` command then makes exactly that change. If a file was edited in the meantime, you get a new list to look at first.
+Your agents' settings stay as they are until you agree. Before the app turns something on or off for an agent, it lists the files involved. The `kedvio` command then makes exactly that change. If a file was edited in the meantime, you get a new list to look at first.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/review-dark.webp">
@@ -69,7 +72,7 @@ Nothing, until you agree. Before the app turns something on or off for an agent,
 
 The app reads Kedvio's own records on your Mac, and two settings files that belong to Claude Code and Codex. If you allow it, it also reads the token counts in your conversation logs, but not what was said. There is no account and no telemetry.
 
-An app you build yourself doesn't go online. The `kedvio` command does when it downloads a tool or checks for a new version. [Storage and privacy](https://github.com/chitrank2050/kedvio/blob/main/docs/content/concepts/storage-and-privacy.md) has the details.
+The app asks GitHub for a new version when it opens and once a day, and you can turn that off in **Settings › Updates**. A copy you build with `install-local.sh` never asks. The `kedvio` command goes online when it downloads a tool or checks for a new version. [Storage and privacy](https://github.com/chitrank2050/kedvio/blob/main/docs/content/concepts/storage-and-privacy.md) has the details.
 
 ## If something doesn't work
 

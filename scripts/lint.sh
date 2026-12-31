@@ -7,7 +7,7 @@ prettier() { npx --yes prettier@latest --log-level warn "$@" .; }
 
 case ${1:-} in
     --fix)
-        xcrun swift-format format -i -r -p Sources Tests Package.swift
+        xcrun swift-format format -i -r -p Sources Tests scripts Package.swift
         prettier --write
         ;;
     '') ;;
@@ -17,7 +17,7 @@ case ${1:-} in
         ;;
 esac
 
-xcrun swift-format lint -r -p --strict Sources Tests Package.swift
+xcrun swift-format lint -r -p --strict Sources Tests scripts Package.swift
 swiftlint lint --strict --quiet
 shellcheck scripts/*.sh
 prettier --check
