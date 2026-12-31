@@ -82,11 +82,4 @@ The app's own preferences (appearance, sidebar, chart choices) are in its user d
 
 ## Building and testing
 
-| Command                                                      | What it does                                                                        |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `sh scripts/test.sh`                                         | Runs the unit tests; `--filter Name` runs some of them                              |
-| `sh scripts/build-local.sh <folder>`                         | Builds the app into a folder                                                        |
-| `sh scripts/install-local.sh`                                | Tests, builds from scratch, replaces `~/Applications/Kedvio.app` and opens it       |
-| `python3 Tests/check-cli-contract.py "$(command -v kedvio)"` | Checks the installed CLI still answers the way the app expects, in a throwaway home |
-
-Tests write only to one temporary folder and stand in for the CLI, the clients and the clipboard.
+See [Development](DEVELOPMENT.md).

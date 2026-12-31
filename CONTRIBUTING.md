@@ -4,24 +4,23 @@ Thanks for helping. For anything larger than a small fix, open an issue first so
 
 ## Set up
 
-You need macOS 14 or newer and a Swift 6 toolchain. [Architecture](docs/ARCHITECTURE.md) explains how the app is put together, and [Design](DESIGN.md) how it should look.
+You need macOS 14 or newer, a Swift 6 toolchain, [Homebrew](https://brew.sh) and the [`kedvio` command](README.md#1-install-the-command).
 
 ```sh
-brew install swiftlint shellcheck gitleaks lefthook
-lefthook install
+sh scripts/setup.sh
 sh scripts/install-local.sh
 ```
 
-The last command runs the tests, builds the app and opens it. The hooks also use Node.js for the Markdown and commit message checks.
+The first command installs the linters and turns on the Git hooks. The second runs the tests, builds the app and opens it. [Development](docs/DEVELOPMENT.md) has the details, [Architecture](docs/ARCHITECTURE.md) explains how the app is put together, and [Design](DESIGN.md) how it should look.
 
 ## Before a pull request
 
 ```sh
-xcrun swift-format format -i -r -p Sources Tests Package.swift
-swiftlint lint --strict
+sh scripts/lint.sh --fix
 sh scripts/test.sh
-python3 Tests/check-cli-contract.py "$(command -v kedvio)"
 ```
+
+The hooks cover the same ground: a commit formats and checks the files in it, and a push runs the tests.
 
 - Add a test for a bug you fix.
 - For a visible change, add a picture. Check light and dark, and use the page with the keyboard.

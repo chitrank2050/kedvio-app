@@ -1,2 +1,27 @@
-*.app/
+# Builds
 .build/
+*.app/
+
+# Xcode and editors
+.swiftpm/
+DerivedData/
+xcuserdata/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.swp
+
+# macOS
+.DS_Store
+
+# Python, from Tests/check-cli-contract.py
+__pycache__/
+
+# Local settings and logs
+.env
+.env.*
+*.log
+
+# Agent sessions
+.claude/

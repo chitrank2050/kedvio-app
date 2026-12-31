@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.icns binary
+*.webp binary
+Package.resolved linguist-generated

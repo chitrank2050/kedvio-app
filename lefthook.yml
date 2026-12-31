@@ -1,30 +1,44 @@
-# Git hooks. Install them once with `lefthook install`.
+# Git hooks. `sh scripts/setup.sh` turns them on.
 glob_matcher: doublestar
 
+# Formatting is fixed and added to the commit; anything else that's wrong stops it.
 pre-commit:
   commands:
-    secrets:
-      run: if command -v gitleaks > /dev/null; then gitleaks protect --staged --redact; fi
-
-    format:
+    format-swift:
+      priority: 1
       glob: '**/*.swift'
-      run: xcrun swift-format lint -p --strict {staged_files}
+      run: xcrun swift-format format -i -p {staged_files}
+      stage_fixed: true
 
-    lint:
+    format-text:
+      priority: 1
+      glob: '**/*.{md,json,yml,yaml}'
+      run: npm_config_ignore_scripts=true npx --yes prettier@latest --write --log-level warn {staged_files}
+      stage_fixed: true
+
+    lint-swift:
+      priority: 2
       glob: '**/*.swift'
-      run: if command -v swiftlint > /dev/null; then swiftlint lint --strict --quiet; fi
+      run: xcrun swift-format lint -p --strict {staged_files} && swiftlint lint --strict --quiet
 
-    shell:
+    lint-shell:
+      priority: 2
       glob: '**/*.sh'
-      run: if command -v shellcheck > /dev/null; then shellcheck {staged_files}; fi
+      run: shellcheck {staged_files}
 
-    markdown:
+    lint-markdown:
+      priority: 2
       glob: '**/*.md'
-      run: npm_config_ignore_scripts=true npx --yes prettier@latest --check {staged_files} && npm_config_ignore_scripts=true npx --yes markdownlint-cli@latest {staged_files}
+      run: npm_config_ignore_scripts=true npx --yes markdownlint-cli@latest {staged_files}
 
-    workflows:
+    lint-workflows:
+      priority: 2
       glob: '.github/workflows/*.yml'
-      run: if command -v zizmor > /dev/null; then zizmor --offline {staged_files}; fi
+      run: actionlint {staged_files} && zizmor --offline --quiet {staged_files}
+
+    secrets:
+      priority: 2
+      run: gitleaks protect --staged --redact --no-banner
 
 commit-msg:
   commands:

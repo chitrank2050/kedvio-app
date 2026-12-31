@@ -5,5 +5,5 @@
 ## Checks
 
 - [ ] `sh scripts/test.sh` passes, with a test for any bug fixed
-- [ ] `swiftlint lint --strict` and `xcrun swift-format lint -r -p --strict Sources Tests Package.swift` pass
+- [ ] `sh scripts/lint.sh` passes
 - [ ] Visible changes were checked in light and dark, and with the keyboard (add a picture)

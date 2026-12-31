@@ -61,23 +61,10 @@ jobs:
           persist-credentials: false
 
       - name: Install the linters
-        run: brew install --quiet swiftlint shellcheck
+        run: brew install --quiet actionlint shellcheck swiftlint zizmor
 
-      - name: Swift format
-        run: xcrun swift-format lint -r -p --strict Sources Tests Package.swift
-
-      - name: SwiftLint
-        run: swiftlint lint --strict
-
-      - name: Shell scripts
-        run: shellcheck scripts/*.sh
-
-      - name: Markdown
-        run: |
-          git ls-files -z '*.md' | xargs -0 npx --yes prettier@latest --check
-          git ls-files -z '*.md' | xargs -0 npx --yes markdownlint-cli@latest
-        env:
-          npm_config_ignore_scripts: 'true'
+      - name: Lint
+        run: sh scripts/lint.sh
 
   security:
     name: Secrets and workflows
