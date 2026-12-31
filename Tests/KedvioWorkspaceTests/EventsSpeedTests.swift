@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Testing
+
 @testable import KedvioWorkspace
 
 @MainActor @Suite struct EventsSpeedTests {
@@ -9,16 +10,20 @@ import Testing
         return (0..<count).map { i in
             let time = now.addingTimeInterval(-Double(i) * 7 * 86_400 / Double(count))
             if i % 3 == 0 {
-                return RecordedEvent(id: i, timestamp: time, client: "claude", source: RecordedEvent.rtkCommandSource, tool: "rtk", inputBytes: 0,
-                                     measuredInputTokens: 900, measuredOutputTokens: 200, outputBytes: 0, commandLabel: "git status", rtkSavedTokens: 700, durationMs: 40)
+                return RecordedEvent(
+                    id: i, timestamp: time, client: "claude", source: RecordedEvent.rtkCommandSource, tool: "rtk", inputBytes: 0,
+                    measuredInputTokens: 900, measuredOutputTokens: 200, outputBytes: 0, commandLabel: "git status", rtkSavedTokens: 700,
+                    durationMs: 40)
             }
-            return RecordedEvent(id: i, timestamp: time, client: "codex", source: "optimizer", tool: "bash", inputBytes: 9_000,
-                                 measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: 2_000)
+            return RecordedEvent(
+                id: i, timestamp: time, client: "codex", source: "optimizer", tool: "bash", inputBytes: 9_000,
+                measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: 2_000)
         }
     }
 
     private func window(_ view: some View) -> NSWindow {
-        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 1200, height: 800), styleMask: [.titled], backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: .init(x: 0, y: 0, width: 1200, height: 800), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = NSHostingView(rootView: view)
         return window

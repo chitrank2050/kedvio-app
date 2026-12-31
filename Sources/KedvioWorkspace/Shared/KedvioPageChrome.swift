@@ -135,7 +135,9 @@ private struct PageStatusView: View {
                     Text("Refreshing…")
                 }
             case .failed(let message):
-                Button { popover.shown.toggle() } label: {
+                Button {
+                    popover.shown.toggle()
+                } label: {
                     HStack(spacing: KedvioTheme.Space.xs) {
                         Image(systemName: "exclamationmark.triangle").foregroundStyle(KedvioTheme.warning)
                             .accessibilityHidden(true)
@@ -183,9 +185,11 @@ struct KedvioPage<Actions: View, Content: View, Footer: View>: View {
     @ViewBuilder var content: Content
     @ViewBuilder var footer: Footer
 
-    init(title: String, subtitle: String, status: PageStatus = .none, views: AnyView? = nil,
-         inlineAction: AnyView? = nil, refresh: (() async -> Void)? = nil, @ViewBuilder actions: () -> Actions,
-         @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+    init(
+        title: String, subtitle: String, status: PageStatus = .none, views: AnyView? = nil,
+        inlineAction: AnyView? = nil, refresh: (() async -> Void)? = nil, @ViewBuilder actions: () -> Actions,
+        @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer
+    ) {
         self.title = title
         self.subtitle = subtitle
         self.status = status
@@ -228,11 +232,14 @@ struct KedvioPage<Actions: View, Content: View, Footer: View>: View {
 }
 
 extension KedvioPage where Footer == EmptyView {
-    init(title: String, subtitle: String, status: PageStatus = .none, views: AnyView? = nil,
-         inlineAction: AnyView? = nil, refresh: (() async -> Void)? = nil,
-         @ViewBuilder actions: () -> Actions, @ViewBuilder content: () -> Content) {
-        self.init(title: title, subtitle: subtitle, status: status, views: views, inlineAction: inlineAction, refresh: refresh,
-                  actions: actions, content: content, footer: { EmptyView() })
+    init(
+        title: String, subtitle: String, status: PageStatus = .none, views: AnyView? = nil,
+        inlineAction: AnyView? = nil, refresh: (() async -> Void)? = nil,
+        @ViewBuilder actions: () -> Actions, @ViewBuilder content: () -> Content
+    ) {
+        self.init(
+            title: title, subtitle: subtitle, status: status, views: views, inlineAction: inlineAction, refresh: refresh,
+            actions: actions, content: content, footer: { EmptyView() })
     }
 }
 
@@ -284,13 +291,13 @@ struct PageFooter<Content: View>: View {
                 }
             }
         }
-            .font(KedvioFont.caption)
-            .foregroundStyle(KedvioTheme.inkSecondary)
-            .padding(.horizontal, KedvioTheme.Layout.barInset)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: KedvioTheme.Metric.bar)
-            .background(KedvioTheme.canvas)
-            .overlay(alignment: .top) { Hairline() }
+        .font(KedvioFont.caption)
+        .foregroundStyle(KedvioTheme.inkSecondary)
+        .padding(.horizontal, KedvioTheme.Layout.barInset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: KedvioTheme.Metric.bar)
+        .background(KedvioTheme.canvas)
+        .overlay(alignment: .top) { Hairline() }
     }
 }
 

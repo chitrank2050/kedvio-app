@@ -46,15 +46,15 @@ struct UsageBreakdown {
     /// RTK's estimate on days with no rewrite to say which client it came from.
     let unattributedRTK: Int
 
-    var rtkEstimated: Bool { !rtkBySeries.isEmpty }
-
     static let otherName = "Other"
     static let rtkName = "rtk"
 
     /// `rtkSaved` is RTK's estimate by day; hook events carry no savings, so it fills the rtk
     /// series in a tokens-by-tool chart. Only days in `range` count.
-    init(events: [RecordedEvent], metric: UsageMetric, split: UsageSplit,
-         rtkSaved: [Date: Int] = [:], range: [Date] = [], commands: [RecordedEvent] = []) {
+    init(
+        events: [RecordedEvent], metric: UsageMetric, split: UsageSplit,
+        rtkSaved: [Date: Int] = [:], range: [Date] = [], commands: [RecordedEvent] = []
+    ) {
         let calendar = Calendar.current
         let key: (RecordedEvent) -> String = split == .tool ? { $0.toolName } : { $0.clientName }
         let grouped = Dictionary(grouping: events, by: key)
@@ -72,14 +72,21 @@ struct UsageBreakdown {
                 for command in commands {
                     let day = calendar.startOfDay(for: command.timestamp)
                     guard inRange.isEmpty || inRange.contains(day), let saved = command.savedTokens, saved > 0 else { continue }
-                    if command.client != nil { placed[command.clientName, default: [:]][day, default: 0] += saved } else { unplaced += saved }
+                    if command.client != nil {
+                        placed[command.clientName, default: [:]][day, default: 0] += saved
+                    } else {
+                        unplaced += saved
+                    }
                 }
             } else {
                 let rewrites = Dictionary(grouping: events.filter(\.isHook)) { calendar.startOfDay(for: $0.timestamp) }
                 for (day, saved) in rtkDays {
                     let byClient = Dictionary(grouping: rewrites[day] ?? [], by: \.clientName).mapValues(\.count)
                     let count = byClient.values.reduce(0, +)
-                    guard count > 0 else { unplaced += saved; continue }
+                    guard count > 0 else {
+                        unplaced += saved
+                        continue
+                    }
                     // Floor each share; the rounding remainder goes to the busiest client.
                     var given = 0
                     for (client, n) in byClient {
@@ -137,15 +144,18 @@ struct UsageBreakdown {
         }
         var series = named.enumerated().map { index, name in
             let (input, output) = bytes(grouped[name] ?? [])
-            return UsageSeries(name: name, color: palette[index], tokens: seriesTokens(name),
-                               events: grouped[name]?.count ?? 0, inputBytes: input, outputBytes: output)
+            return UsageSeries(
+                name: name, color: palette[index], tokens: seriesTokens(name),
+                events: grouped[name]?.count ?? 0, inputBytes: input, outputBytes: output)
         }
         if !folded.isEmpty {
             let rest = folded.flatMap { grouped[$0] ?? [] }
             let (input, output) = bytes(rest)
-            series.append(UsageSeries(name: Self.otherName, color: KedvioTheme.bar,
-                                      tokens: folded.map(seriesTokens).reduce(0, +), events: rest.count,
-                                      inputBytes: input, outputBytes: output))
+            series.append(
+                UsageSeries(
+                    name: Self.otherName, color: KedvioTheme.bar,
+                    tokens: folded.map(seriesTokens).reduce(0, +), events: rest.count,
+                    inputBytes: input, outputBytes: output))
         }
         self.series = series
         self.values = values
@@ -173,21 +183,35 @@ struct UsageChartCard: View {
 
     var body: some View {
         let events = report.recordedEvents ?? []
-        let breakdown = UsageBreakdown(events: events, metric: metric, split: split,
-                                       rtkSaved: rtkSaved, range: report.days.map(\.date), commands: commands)
+        let breakdown = UsageBreakdown(
+            events: events, metric: metric, split: split,
+            rtkSaved: rtkSaved, range: report.days.map(\.date), commands: commands)
         let preview = report.days.first { $0.date == pointer.day } ?? pinned
         VStack(alignment: .leading, spacing: 14) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { metricControl; styleControl; Spacer(minLength: 12); splitControl }
-                VStack(alignment: .leading, spacing: 8) { HStack(spacing: 10) { metricControl; styleControl }; splitControl }
+                HStack(spacing: 10) {
+                    metricControl
+                    styleControl
+                    Spacer(minLength: 12)
+                    splitControl
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        metricControl
+                        styleControl
+                    }
+                    splitControl
+                }
             }
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 20) {
                     chart(breakdown)
                     // As tall as the chart and its day labels; a longer list scrolls.
-                    UsageLegend(breakdown: breakdown, metric: metric, focus: $pointer.series,
-                                maxHeight: height + 38)
-                        .frame(width: 248)
+                    UsageLegend(
+                        breakdown: breakdown, metric: metric, focus: $pointer.series,
+                        maxHeight: height + 38
+                    )
+                    .frame(width: 248)
                 }
                 .frame(minWidth: 640)
                 VStack(alignment: .leading, spacing: 16) {
@@ -210,9 +234,11 @@ struct UsageChartCard: View {
 
     /// Bars stack each day's series; lines draw each series on its own, to compare trends.
     private var styleControl: some View {
-        SegmentedChoice(options: [("Bars", false), ("Lines", true)], selection: $lines,
-                        symbols: ["chart.bar.fill", "chart.xyaxis.line"])
-            .accessibilityLabel("Chart style")
+        SegmentedChoice(
+            options: [("Bars", false), ("Lines", true)], selection: $lines,
+            symbols: ["chart.bar.fill", "chart.xyaxis.line"]
+        )
+        .accessibilityLabel("Chart style")
     }
 
     private var splitControl: some View {
@@ -224,10 +250,12 @@ struct UsageChartCard: View {
     }
 
     private func chart(_ breakdown: UsageBreakdown) -> some View {
-        StackedDailyChart(days: report.days, breakdown: breakdown, metric: metric,
-                          selected: $selected, hovered: $pointer.day, height: height,
-                          focus: pointer.series, lines: lines)
-            .frame(maxWidth: .infinity)
+        StackedDailyChart(
+            days: report.days, breakdown: breakdown, metric: metric,
+            selected: $selected, hovered: $pointer.day, height: height,
+            focus: pointer.series, lines: lines
+        )
+        .frame(maxWidth: .infinity)
     }
 
     private func dayLine(_ day: ActivityDay, breakdown: UsageBreakdown) -> some View {
@@ -240,8 +268,11 @@ struct UsageChartCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(day.date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
                     .font(KedvioFont.bodyEmphasis).foregroundStyle(KedvioTheme.ink)
-                Text(([report.detail(of: day, rtk: rtkSaved)] + (parts.count > 1 ? [parts.joined(separator: " · ")] : [])).joined(separator: " · "))
-                    .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
+                Text(
+                    ([report.detail(of: day, rtk: rtkSaved)] + (parts.count > 1 ? [parts.joined(separator: " · ")] : [])).joined(
+                        separator: " · ")
+                )
+                .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
             }
             .monospacedDigit()
             .lineLimit(1)
@@ -249,7 +280,7 @@ struct UsageChartCard: View {
             Spacer(minLength: 8)
             // The same link as "View all" on Recent events: one style for "go to the rows".
             SectionLink("View events", action: openEvents)
-            .help("Show events for " + pinned.date.formatted(.dateTime.month(.abbreviated).day()))
+                .help("Show events for " + pinned.date.formatted(.dateTime.month(.abbreviated).day()))
         }
     }
 }
@@ -275,9 +306,10 @@ struct StackedDailyChart: View {
     private let axisWidth: CGFloat = 34
 
     var body: some View {
-        let peak = niceCeiling(lines
-            ? days.flatMap { breakdown.values[$0.date]?.values.map { $0 } ?? [] }.max() ?? 0
-            : days.map { breakdown.total($0.date) }.max() ?? 0)
+        let peak = niceCeiling(
+            lines
+                ? days.flatMap { breakdown.values[$0.date]?.values.map { $0 } ?? [] }.max() ?? 0
+                : days.map { breakdown.total($0.date) }.max() ?? 0)
         let pinned = selected ?? days.last { breakdown.total($0.date) > 0 }?.date ?? days.last?.date
         let active = hovered ?? pinned
         VStack(spacing: 6) {
@@ -326,7 +358,9 @@ struct StackedDailyChart: View {
             return (series, value)
         }
         let barHeight = CGFloat(total) / CGFloat(max(peak, 1)) * height
-        return Button { selected = day.date } label: {
+        return Button {
+            selected = day.date
+        } label: {
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
                 if lines {
@@ -335,12 +369,14 @@ struct StackedDailyChart: View {
                     VStack(spacing: 2) {
                         ForEach(Array(segments.reversed().enumerated()), id: \.element.0.id) { index, segment in
                             let share = CGFloat(segment.1) / CGFloat(total)
-                            UnevenRoundedRectangle(topLeadingRadius: index == 0 ? 3 : 0, bottomLeadingRadius: 0,
-                                                   bottomTrailingRadius: 0, topTrailingRadius: index == 0 ? 3 : 0,
-                                                   style: .continuous)
-                                .fill(segment.0.color)
-                                .opacity(focus.map { $0 == segment.0.name ? 1 : 0.18 } ?? (pinned || active ? 1 : 0.62))
-                                .frame(height: max(2, share * barHeight - (segments.count > 1 ? 2 : 0)))
+                            UnevenRoundedRectangle(
+                                topLeadingRadius: index == 0 ? 3 : 0, bottomLeadingRadius: 0,
+                                bottomTrailingRadius: 0, topTrailingRadius: index == 0 ? 3 : 0,
+                                style: .continuous
+                            )
+                            .fill(segment.0.color)
+                            .opacity(focus.map { $0 == segment.0.name ? 1 : 0.18 } ?? (pinned || active ? 1 : 0.62))
+                            .frame(height: max(2, share * barHeight - (segments.count > 1 ? 2 : 0)))
                         }
                     }
                     .animation(.easeOut(duration: 0.15), value: focus)
@@ -360,8 +396,10 @@ struct StackedDailyChart: View {
             }
             .frame(maxWidth: days.count > 14 ? 14 : 40)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(active && hovered != nil ? KedvioTheme.hover : .clear,
-                        in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.chip, style: .continuous))
+            .background(
+                active && hovered != nil ? KedvioTheme.hover : .clear,
+                in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.chip, style: .continuous)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -523,30 +561,31 @@ struct UsageLegend: View {
     }
 
     private func scrolling(_ maxHeight: CGFloat) -> some View {
-            ScrollView(.vertical) {
-                list.background {
-                    GeometryReader { proxy in
-                        Color.clear.onChange(of: proxy.frame(in: .named(ScrollEdges.space)), initial: true) { _, frame in
-                            edges.update(frame)
-                        }
+        ScrollView(.vertical) {
+            list.background {
+                GeometryReader { proxy in
+                    Color.clear.onChange(of: proxy.frame(in: .named(ScrollEdges.space)), initial: true) { _, frame in
+                        edges.update(frame)
                     }
                 }
             }
-            .scrollIndicators(.never)
-            .coordinateSpace(name: ScrollEdges.space)
-            .frame(maxHeight: maxHeight)
-            .background {
-                GeometryReader { proxy in
-                    Color.clear.onChange(of: proxy.size.height, initial: true) { _, height in edges.viewport = height }
-                }
+        }
+        .scrollIndicators(.never)
+        .coordinateSpace(name: ScrollEdges.space)
+        .frame(maxHeight: maxHeight)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.onChange(of: proxy.size.height, initial: true) { _, height in edges.viewport = height }
             }
-            .mask {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.black.opacity(edges.top ? 0 : 1), .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
-                    Color.black
-                    LinearGradient(colors: [.black, .black.opacity(edges.bottom ? 0 : 1)], startPoint: .top, endPoint: .bottom).frame(height: 28)
-                }
+        }
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.black.opacity(edges.top ? 0 : 1), .black], startPoint: .top, endPoint: .bottom).frame(height: 28)
+                Color.black
+                LinearGradient(colors: [.black, .black.opacity(edges.bottom ? 0 : 1)], startPoint: .top, endPoint: .bottom).frame(
+                    height: 28)
             }
+        }
     }
 
     private var list: some View {
@@ -579,8 +618,10 @@ struct UsageLegend: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 10)
-                .background(focus == item.name ? KedvioTheme.control : .clear,
-                            in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.surface - 2, style: .continuous))
+                .background(
+                    focus == item.name ? KedvioTheme.control : .clear,
+                    in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.surface - 2, style: .continuous)
+                )
                 .opacity(focus == nil || focus == item.name ? 1 : 0.55)
                 .contentShape(Rectangle())
                 .onHover { inside in
@@ -591,7 +632,8 @@ struct UsageLegend: View {
             }
             // A few stray tokens aren't worth a note; a real gap is.
             if breakdown.unattributedRTK * 100 >= breakdown.unattributedRTK + breakdown.rtkByDay.values.reduce(0, +),
-               breakdown.unattributedRTK > 0 {
+                breakdown.unattributedRTK > 0
+            {
                 Text("RTK's ~\(KedvioFormat.compact(breakdown.unattributedRTK)) saved isn't tied to a client")
                     .font(KedvioFont.footnote).foregroundStyle(KedvioTheme.inkTertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -614,7 +656,9 @@ struct UsageLegend: View {
             parts.append(item.name == UsageBreakdown.rtkName ? "RTK estimate" : "incl. ~\(KedvioFormat.compact(estimate)) RTK estimate")
         }
         if let reduction = item.reduction {
-            parts.append("\(abs(reduction).formatted(.percent.precision(.fractionLength(0)).locale(KedvioFormat.us))) \(reduction < 0 ? "larger" : "smaller")")
+            parts.append(
+                "\(abs(reduction).formatted(.percent.precision(.fractionLength(0)).locale(KedvioFormat.us))) \(reduction < 0 ? "larger" : "smaller")"
+            )
         }
         parts.append("\(percent) of \(metric == .tokens ? "savings" : "events")")
         return parts.joined(separator: " · ")
@@ -635,7 +679,7 @@ final class ScrollEdges: ObservableObject {
 
     func update(_ frame: CGRect) {
         self.frame = frame
-        if rest == nil || frame.minY > rest! { rest = frame.minY }
+        rest = max(rest ?? frame.minY, frame.minY)
         let top = frame.minY >= (rest ?? 0) - 1
         let bottom = viewport <= 0 || frame.maxY <= viewport + 1
         if top != self.top { self.top = top }
@@ -699,6 +743,42 @@ final class HoverPoint: ObservableObject {
     }
 
     func leave(_ id: Int) { if self.id == id { self.id = nil } }
+
+    /// The cell an arrow key goes to: the latest one first, then its neighbours, stopping at the ends.
+    nonisolated static func step(from id: Int?, by offset: Int, in cells: [HeatCell]) -> HeatCell? {
+        guard let id, let index = cells.firstIndex(where: { $0.id == id }) else { return cells.last }
+        return cells[min(max(index + offset, 0), cells.count - 1)]
+    }
+}
+
+/// A heatmap cell with something in it, in reading order.
+struct HeatCell: Equatable {
+    let id: Int
+    let title: String
+    let detail: String
+}
+
+/// Lets the arrow keys go through a heatmap's filled cells, with the same popover the pointer gets.
+private struct HeatKeys: ViewModifier {
+    let point: HoverPoint
+    let cells: [HeatCell]
+    let active: Bool
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focusable(active && !cells.isEmpty, interactions: .activate)
+            .focused($focused)
+            .onMoveCommand { move($0 == .left || $0 == .up ? -1 : 1) }
+            .onChange(of: focused) { _, focused in
+                if focused { move(0) } else { point.id = nil }
+            }
+    }
+
+    private func move(_ offset: Int) {
+        guard let cell = HoverPoint.step(from: point.id, by: offset, in: cells) else { return }
+        point.enter(cell.id, title: cell.title, detail: cell.detail)
+    }
 }
 
 /// The hovered cell's bounds, published so the popover can sit above it outside the grid.
@@ -761,10 +841,18 @@ private struct CellSize: ViewModifier {
 /// range by weekday and hour. Either one shows tokens saved or events. Resting on a cell opens a
 /// popover with its date and figures.
 struct ActivityHeatmap: View {
-    enum View: String, CaseIterable { case calendar = "Calendar", hours = "By hour" }
-    enum Measure: String, CaseIterable { case tokens = "Tokens", events = "Events" }
+    enum View: String, CaseIterable {
+        case calendar = "Calendar"
+        case hours = "By hour"
+    }
+    enum Measure: String, CaseIterable {
+        case tokens = "Tokens"
+        case events = "Events"
+    }
 
     let events: [RecordedEvent]
+    /// RTK's own commands in this range; their savings count in By hour.
+    var commands: [RecordedEvent] = []
     let checkedAt: Date
     /// RTK's estimate by day, added to the calendar's tokens.
     var rtkSaved: [Date: Int] = [:]
@@ -790,6 +878,9 @@ struct ActivityHeatmap: View {
                 Group {
                     if let daily = store.daily {
                         calendar(daily)
+                    } else if store.unreadable {
+                        Text("Couldn't read the history for this calendar.").font(KedvioFont.caption)
+                            .foregroundStyle(KedvioTheme.inkSecondary).frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         ProgressView().controlSize(.small).frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -799,7 +890,11 @@ struct ActivityHeatmap: View {
             }
             .hoverPopover(point)
         }
-        .task(id: checkedAt) { store.daily = await Self.load(until: checkedAt) }
+        .task(id: checkedAt) {
+            let daily = await Self.load(until: checkedAt)
+            store.daily = daily
+            store.unreadable = daily == nil
+        }
         .onChange(of: view) { point.id = nil }
     }
 
@@ -816,14 +911,24 @@ struct ActivityHeatmap: View {
     /// One square; ringed while the pointer rests on it.
     /// `rowHeight` stretches the cell to its column's width at that height; without it the cell is
     /// a square of at most 18pt.
-    private func cell(_ id: Int, level: Int, hidden: Bool = false, rowHeight: CGFloat? = nil, title: String, detail: String) -> some SwiftUI.View {
+    private func cell(_ id: Int, level: Int, hidden: Bool = false, rowHeight: CGFloat? = nil, title: String, detail: String) -> some SwiftUI
+        .View
+    {
         shape(id, level: level, hidden: hidden)
             .modifier(CellSize(rowHeight: rowHeight))
             .anchorPreference(key: HoverAnchorKey.self, value: .bounds) { point.id == id ? $0 : nil }
             .onHover { inside in
-                guard !hidden, level > 0 else { point.leave(id); return }
+                guard !hidden, level > 0 else {
+                    point.leave(id)
+                    return
+                }
                 if inside { point.enter(id, title: title, detail: detail) } else { point.leave(id) }
             }
+            .accessibilityElement()
+            .accessibilityLabel(title)
+            .accessibilityValue(detail)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityHidden(hidden || level == 0)
     }
 
     private func shape(_ id: Int, level: Int, hidden: Bool) -> some SwiftUI.View {
@@ -843,7 +948,7 @@ struct ActivityHeatmap: View {
     private func calendar(_ recorded: [Date: (tokens: Int, events: Int)]) -> some SwiftUI.View {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: checkedAt)
-        let firstMonday = calendar.date(byAdding: .day, value: -weekdayIndex(today) - 7 * (Self.weeks - 1), to: today) ?? today
+        let firstMonday = Self.firstDay(until: checkedAt)
         var daily = recorded
         for (date, saved) in rtkSaved where date >= firstMonday && date <= today && saved > 0 {
             daily[date] = ((daily[date]?.tokens ?? 0) + saved, daily[date]?.events ?? 0)
@@ -853,7 +958,14 @@ struct ActivityHeatmap: View {
         }
         let level = HeatScale.levels(daily.values.map(value))
         let total = daily.values.reduce(0) { $0 + (measure == .tokens ? $1.tokens : $1.events) }
-        let activeDays = daily.values.filter { $0.events > 0 || $0.tokens > 0 }.count
+        let activeDays = daily.values.count { value($0) > 0 }
+        func title(_ date: Date) -> String { date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year()) }
+        let filled = columns.enumerated().flatMap { week, days in
+            days.enumerated().compactMap { row, date in
+                date <= today && value(daily[date]) > 0
+                    ? HeatCell(id: week * 7 + row, title: title(date), detail: figures(daily[date])) : nil
+            }
+        }
         return VStack(alignment: .leading, spacing: 10) {
             Grid(horizontalSpacing: 3, verticalSpacing: 3) {
                 GridRow {
@@ -861,38 +973,47 @@ struct ActivityHeatmap: View {
                     ForEach(Array(columns.enumerated()), id: \.offset) { index, days in
                         let first = days.first ?? today
                         // The first column's month is left out when the next one's name would run into it.
-                        let starts = calendar.component(.day, from: first) <= 7
+                        let starts =
+                            calendar.component(.day, from: first) <= 7
                             || index == 0 && columns[2].first.map { calendar.isDate($0, equalTo: first, toGranularity: .month) } == true
                         Text(starts ? first.formatted(.dateTime.month(.abbreviated)) : "")
                             .font(KedvioFont.footnote).foregroundStyle(KedvioTheme.inkTertiary)
                             .fixedSize().frame(width: 1, alignment: .leading)
+                            .accessibilityHidden(true)
                     }
                 }
                 ForEach(0..<7, id: \.self) { row in
                     GridRow {
                         Text(row % 2 == 0 ? weekdayLabels[row] : "").font(KedvioFont.footnote)
                             .foregroundStyle(KedvioTheme.inkTertiary).frame(width: 28, alignment: .leading)
+                            .accessibilityHidden(true)
                         ForEach(Array(columns.enumerated()), id: \.offset) { week, days in
                             let date = days[row]
-                            cell(week * 7 + row, level: level(value(daily[date])), hidden: date > today,
-                                 title: date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year()),
-                                 detail: figures(daily[date]))
+                            cell(
+                                week * 7 + row, level: level(value(daily[date])), hidden: date > today,
+                                title: title(date),
+                                detail: figures(daily[date]))
                         }
                     }
                 }
             }
+            .modifier(HeatKeys(point: point, cells: filled, active: view == .calendar))
             Spacer(minLength: 0)
             HStack {
-                Text(measure == .tokens
-                     ? "\(KedvioFormat.compact(total)) tokens saved on \(activeDays) active day\(activeDays == 1 ? "" : "s") · last \(Self.weeks) weeks"
-                     : "\(total.usFormatted()) events on \(activeDays) active day\(activeDays == 1 ? "" : "s") · last \(Self.weeks) weeks")
-                    .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary).monospacedDigit()
+                Text(
+                    measure == .tokens
+                        ? "\(KedvioFormat.compact(total)) tokens saved on \(activeDays) active day\(activeDays == 1 ? "" : "s") · last \(Self.weeks) weeks"
+                        : "\(total.usFormatted()) events on \(activeDays) active day\(activeDays == 1 ? "" : "s") · last \(Self.weeks) weeks"
+                )
+                .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary).monospacedDigit()
                 Spacer(minLength: 8)
                 HeatScale.legend
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Activity calendar: \(total.usFormatted()) \(measure == .tokens ? "estimated tokens saved" : "events") on \(activeDays) days in the last \(Self.weeks) weeks")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(
+            "Activity calendar: \(total.usFormatted()) \(measure == .tokens ? "estimated tokens saved" : "events") on \(activeDays) days in the last \(Self.weeks) weeks"
+        )
     }
 
     // MARK: By hour
@@ -905,20 +1026,40 @@ struct ActivityHeatmap: View {
             grid[day][hour].events += 1
             grid[day][hour].tokens += event.savedTokens ?? 0
         }
+        for command in commands where !command.rtkExcluded {
+            grid[weekdayIndex(command.timestamp)][Calendar.current.component(.hour, from: command.timestamp)].tokens +=
+                command.rtkSavedTokens ?? 0
+        }
         let level = HeatScale.levels(grid.flatMap { $0 }.map(value))
         let busiest = grid.enumerated().flatMap { day, hours in hours.enumerated().map { (day, $0.offset, value($0.element)) } }
             .max { $0.2 < $1.2 }
+        let summary =
+            if let busiest, busiest.2 > 0 {
+                "Busiest at \(weekdayLabels[busiest.0]) \(String(format: "%02d:00", busiest.1)) · this range · \(TimeZone.current.identifier)"
+            } else {
+                "No activity in this range"
+            }
+        func title(_ day: Int, _ hour: Int) -> String {
+            "\(weekdayLabels[day]) \(String(format: "%02d:00–%02d:00", hour, (hour + 1) % 24))"
+        }
+        let filled = (0..<7).flatMap { day in
+            (0..<24).filter { value(grid[day][$0]) > 0 }.map {
+                HeatCell(id: 10_000 + day * 24 + $0, title: title(day, $0), detail: self.figures(grid[day][$0]))
+            }
+        }
         return VStack(alignment: .leading, spacing: 10) {
             Grid(horizontalSpacing: 3, verticalSpacing: 3) {
                 ForEach(0..<7, id: \.self) { day in
                     GridRow {
                         Text(weekdayLabels[day]).font(KedvioFont.footnote).foregroundStyle(KedvioTheme.inkTertiary)
                             .frame(width: 28, alignment: .leading)
+                            .accessibilityHidden(true)
                         ForEach(0..<24, id: \.self) { hour in
                             let figures = grid[day][hour]
-                            cell(10_000 + day * 24 + hour, level: level(value(figures)), rowHeight: 18,
-                                 title: "\(weekdayLabels[day]) \(String(format: "%02d:00–%02d:00", hour, (hour + 1) % 24))",
-                                 detail: self.figures(figures))
+                            cell(
+                                10_000 + day * 24 + hour, level: level(value(figures)), rowHeight: 18,
+                                title: title(day, hour),
+                                detail: self.figures(figures))
                         }
                     }
                 }
@@ -927,36 +1068,43 @@ struct ActivityHeatmap: View {
                     ForEach(0..<24, id: \.self) { hour in
                         Text(hour % 3 == 0 ? String(format: "%02d", hour) : "").font(KedvioFont.footnote).monospacedDigit()
                             .foregroundStyle(KedvioTheme.inkTertiary).fixedSize()
+                            .accessibilityHidden(true)
                     }
                 }
             }
+            .modifier(HeatKeys(point: point, cells: filled, active: view == .hours))
             Spacer(minLength: 0)
             HStack {
-                Group {
-                    if let busiest, busiest.2 > 0 {
-                        Text("Busiest at \(weekdayLabels[busiest.0]) \(String(format: "%02d:00", busiest.1)) · this range · \(TimeZone.current.identifier)")
-                    } else {
-                        Text("No activity in this range")
-                    }
-                }
-                .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
+                Text(summary).font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
                 Spacer(minLength: 8)
                 HeatScale.legend
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(busiest.map { "Activity by hour. Busiest at \(weekdayLabels[$0.0]) \($0.1):00" } ?? "Activity by hour")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Activity by hour")
     }
 
-    private static func load(until end: Date) async -> [Date: (tokens: Int, events: Int)] {
+    /// The Monday the calendar's first column starts on.
+    nonisolated static func firstDay(until end: Date) -> Date {
+        let today = Calendar.current.startOfDay(for: end)
+        return Calendar.current.date(byAdding: .day, value: -weekdayIndex(today) - 7 * (weeks - 1), to: today) ?? today
+    }
+
+    /// Each day's folds. MCP calls are costs, not savings, so they aren't counted, as on Overview.
+    nonisolated static func daily(_ events: [RecordedEvent]) -> [Date: (tokens: Int, events: Int)] {
+        Dictionary(grouping: events.filter { !$0.isToolCall }) { Calendar.current.startOfDay(for: $0.timestamp) }
+            .mapValues { (ActivityDay(date: .now, records: $0).estimatedTokens ?? 0, $0.count) }
+    }
+
+    /// Nil when there is a history and it can't be read, which isn't the same as no activity.
+    private static func load(until end: Date) async -> [Date: (tokens: Int, events: Int)]? {
         await Task.detached(priority: .utility) {
-            let calendar = Calendar.current
-            let start = calendar.date(byAdding: .day, value: -7 * weeks, to: calendar.startOfDay(for: end)) ?? end
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
-            let events = (try? ActivitySources.readEvents(since: start, until: end, decoder: decoder))?.events ?? []
-            return Dictionary(grouping: events) { calendar.startOfDay(for: $0.timestamp) }
-                .mapValues { (ActivityDay(date: .now, records: $0).estimatedTokens ?? 0, $0.count) }
+            if let read = try? ActivitySources.readEvents(since: firstDay(until: end), until: end, decoder: decoder) {
+                return daily(read.events)
+            }
+            return FileManager.default.fileExists(atPath: KedvioPaths.ledger.path) ? nil : [:]
         }.value
     }
 }
@@ -964,4 +1112,5 @@ struct ActivityHeatmap: View {
 @MainActor
 final class CalendarStore: ObservableObject {
     @Published var daily: [Date: (tokens: Int, events: Int)]?
+    @Published var unreadable = false
 }

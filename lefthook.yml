@@ -1,0 +1,44 @@
+# Git hooks. Install them once with `lefthook install`.
+glob_matcher: doublestar
+
+pre-commit:
+  commands:
+    secrets:
+      run: if command -v gitleaks > /dev/null; then gitleaks protect --staged --redact; fi
+
+    format:
+      glob: '**/*.swift'
+      run: xcrun swift-format lint -p --strict {staged_files}
+
+    lint:
+      glob: '**/*.swift'
+      run: if command -v swiftlint > /dev/null; then swiftlint lint --strict --quiet; fi
+
+    shell:
+      glob: '**/*.sh'
+      run: if command -v shellcheck > /dev/null; then shellcheck {staged_files}; fi
+
+    markdown:
+      glob: '**/*.md'
+      run: npm_config_ignore_scripts=true npx --yes prettier@latest --check {staged_files} && npm_config_ignore_scripts=true npx --yes markdownlint-cli@latest {staged_files}
+
+    workflows:
+      glob: '.github/workflows/*.yml'
+      run: if command -v zizmor > /dev/null; then zizmor --offline {staged_files}; fi
+
+commit-msg:
+  commands:
+    git-hygiene:
+      run: npx --yes @chitrank2050/git-hygiene commit {1}
+
+pre-push:
+  parallel: true
+  commands:
+    test:
+      run: |
+        # Git sets variables for the hook that would point SwiftPM's own checkouts at this repository.
+        for name in $(git rev-parse --local-env-vars); do unset "$name"; done
+        sh scripts/test.sh
+
+    branch-name:
+      run: npx --yes @chitrank2050/git-hygiene branch

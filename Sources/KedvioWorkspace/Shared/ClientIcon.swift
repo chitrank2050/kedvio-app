@@ -37,7 +37,7 @@ enum ClientIconCache {
     private static let bundles: [String: [String]] = [
         "claude": ["com.anthropic.claudefordesktop"],
         "codex": ["com.openai.codex"],
-        "opencode": ["ai.opencode.desktop"]
+        "opencode": ["ai.opencode.desktop"],
     ]
     /// Icons kept in a bundle inside the host app: the Codex app ships its own icon this way, while
     /// the app around it carries ChatGPT's.
@@ -60,8 +60,9 @@ enum ClientIconCache {
     /// dark or tinted style turns every client into the same grey tile.
     private static func colourIcon(_ app: URL, nested path: String?) -> NSImage? {
         if let path, let bundle = Bundle(url: app.appendingPathComponent(path)),
-           let name = bundle.object(forInfoDictionaryKey: "CFBundleIconName") as? String,
-           let image = bundle.image(forResource: name) {
+            let name = bundle.object(forInfoDictionaryKey: "CFBundleIconName") as? String,
+            let image = bundle.image(forResource: name)
+        {
             return image
         }
         guard let name = Bundle(url: app)?.object(forInfoDictionaryKey: "CFBundleIconFile") as? String else { return nil }

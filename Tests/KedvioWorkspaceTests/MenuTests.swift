@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 /// The menu-bar panel's figures and states, without a view.
@@ -17,15 +18,17 @@ import Testing
     private func report(_ tokens: [Int?], records: [RecordedEvent]? = nil) -> ActivityReport {
         let days = days(tokens)
         let folds = tokens.compactMap { $0 }
-        return ActivityReport(days: days, checkedAt: today.addingTimeInterval(3600),
-                              eventCount: days.reduce(0) { $0 + $1.events },
-                              estimatedTokens: folds.isEmpty ? nil : folds.reduce(0, +),
-                              recordedEvents: records)
+        return ActivityReport(
+            days: days, checkedAt: today.addingTimeInterval(3600),
+            eventCount: days.reduce(0) { $0 + $1.events },
+            estimatedTokens: folds.isEmpty ? nil : folds.reduce(0, +),
+            recordedEvents: records)
     }
 
     private func fold(_ client: String, saved bytes: Int) -> RecordedEvent {
-        RecordedEvent(timestamp: today, client: client, source: "fold", tool: "read", inputBytes: bytes * 4,
-                      measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: 0)
+        RecordedEvent(
+            timestamp: today, client: client, source: "fold", tool: "read", inputBytes: bytes * 4,
+            measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: 0)
     }
 
     @Test func heroUsesSharedFormatter() {
@@ -54,20 +57,23 @@ import Testing
 
     @Test func clientRowsSortedBySaved() {
         let records = [fold("codex", saved: 100), fold("opencode", saved: 5_000), fold("opencode", saved: 1_000)]
-        let command = RecordedEvent(id: -1, timestamp: today, client: "codex", source: RecordedEvent.rtkCommandSource,
-                                    tool: "rtk", inputBytes: 0, measuredInputTokens: 10, measuredOutputTokens: 5,
-                                    outputBytes: 0, rtkSavedTokens: 200)
-        let rows = MenuSummary.clientRows(report: report([nil, 6_100], records: records), commands: [command],
-                                          catalogue: [], issue: false, checked: true)
+        let command = RecordedEvent(
+            id: -1, timestamp: today, client: "codex", source: RecordedEvent.rtkCommandSource,
+            tool: "rtk", inputBytes: 0, measuredInputTokens: 10, measuredOutputTokens: 5,
+            outputBytes: 0, rtkSavedTokens: 200)
+        let rows = MenuSummary.clientRows(
+            report: report([nil, 6_100], records: records), commands: [command],
+            catalogue: [], issue: false, checked: true)
         #expect(rows.map(\.client) == [.openCode, .codex, .claude])
         #expect(rows.map(\.saved) == [6_000, 300, nil])
         #expect(rows.map(\.savedText) == ["~6K", "~300", "—"])
     }
 
     @Test func clientsWithNothingSavedKeepAppOrder() {
-        let rows = MenuSummary.sorted(Client.allCases.reversed().map {
-            MenuClient(client: $0, saved: nil, status: .off, detail: "")
-        })
+        let rows = MenuSummary.sorted(
+            Client.allCases.reversed().map {
+                MenuClient(client: $0, saved: nil, status: .off, detail: "")
+            })
         #expect(rows.map(\.client) == Client.allCases)
     }
 
@@ -98,13 +104,20 @@ import Testing
         #expect(Set(MenuConnection.allCases.map(\.word)).count == MenuConnection.allCases.count)
     }
 
+    @Test func footerSaysWhenFiguresAreMissing() {
+        #expect(MenuSummary.checked("09:41", rtkIssue: nil) == "Checked 09:41")
+        #expect(MenuSummary.checked("09:41", rtkIssue: "RTK's history is locked.") == "Checked 09:41, some figures missing")
+    }
+
     @Test func connectionTransitions() {
-        func state(missing: Bool = false, failed: Bool = false, checking: Bool = false, report: Bool = true, active: Bool? = true) -> MenuConnection {
+        func state(missing: Bool = false, failed: Bool = false, checking: Bool = false, report: Bool = true, active: Bool? = true)
+            -> MenuConnection
+        {
             MenuSummary.connection(missingCLI: missing, failed: failed, checking: checking, hasReport: report, anyActive: active)
         }
         #expect(state(checking: true, report: false, active: nil) == .checking)
         #expect(state() == .connected)
-        #expect(state(checking: true) == .connected)          // a refresh keeps the last state
+        #expect(state(checking: true) == .connected)  // a refresh keeps the last state
         #expect(state(active: nil) == .connected)
         #expect(state(active: false) == .paused)
         #expect(state(failed: true) == .unavailable)

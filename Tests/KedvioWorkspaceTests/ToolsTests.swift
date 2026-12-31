@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 /// The Tools page: grouping, what needs a look, the version, each client's steps and Add tools.
@@ -9,21 +10,27 @@ import Testing
     /// Ponytail (a plugin) offered for two clients only.
     private var catalogue: [Tool] {
         [
-            Tool(id: "context7", name: "Context7",
-                 states: [.codex: .missing, .claude: .missing, .openCode: .missing],
-                 supportedActions: [.install],
-                 unavailableReasons: [.remove: "No receipt-owned installation or configuration needs manual inspection",
-                                      .repair: "Repair requires an owned installation at the catalog version"],
-                 catalogVersion: "4.0.6"),
-            Tool(id: "rtk", name: "RTK (Rust Token Killer)",
-                 states: [.codex: .configured, .claude: .drifted, .openCode: .missing],
-                 supportedActions: [.install, .update, .repair, .remove],
-                 currentVersion: "0.48.0", catalogVersion: "0.49.0"),
-            Tool(id: "serena", name: "Serena",
-                 states: [.codex: .missing, .claude: .recorded, .openCode: .custom],
-                 disabled: [.openCode], switchable: [.claude, .openCode], supportedActions: [.install], catalogVersion: "1.7.0"),
-            Tool(id: "ponytail", name: "Ponytail", states: [.codex: .missing, .claude: .missing],
-                 supportedActions: [.install], catalogVersion: "1.0.0", requiresClientExecutable: true),
+            Tool(
+                id: "context7", name: "Context7",
+                states: [.codex: .missing, .claude: .missing, .openCode: .missing],
+                supportedActions: [.install],
+                unavailableReasons: [
+                    .remove: "No receipt-owned installation or configuration needs manual inspection",
+                    .repair: "Repair requires an owned installation at the catalog version",
+                ],
+                catalogVersion: "4.0.6"),
+            Tool(
+                id: "rtk", name: "RTK (Rust Token Killer)",
+                states: [.codex: .configured, .claude: .drifted, .openCode: .missing],
+                supportedActions: [.install, .update, .repair, .remove],
+                currentVersion: "0.48.0", catalogVersion: "0.49.0"),
+            Tool(
+                id: "serena", name: "Serena",
+                states: [.codex: .missing, .claude: .recorded, .openCode: .custom],
+                disabled: [.openCode], switchable: [.claude, .openCode], supportedActions: [.install], catalogVersion: "1.7.0"),
+            Tool(
+                id: "ponytail", name: "Ponytail", states: [.codex: .missing, .claude: .missing],
+                supportedActions: [.install], catalogVersion: "1.0.0", requiresClientExecutable: true),
         ]
     }
 
@@ -39,7 +46,8 @@ import Testing
     }
 
     @Test func updatedCLIIsCheckedAgainAtOnce() {
-        let old = Date(timeIntervalSince1970: 1), new = Date(timeIntervalSince1970: 2)
+        let old = Date(timeIntervalSince1970: 1)
+        let new = Date(timeIntervalSince1970: 2)
         #expect(!WorkspaceState.isStale(checked: .now, written: old, now: old))
         #expect(WorkspaceState.isStale(checked: .now, written: old, now: new))
         #expect(WorkspaceState.isStale(checked: .now, written: old, now: nil))
@@ -86,7 +94,8 @@ import Testing
     }
 
     @Test func stepsPerClient() {
-        let rtk = catalogue[1], serena = catalogue[2]
+        let rtk = catalogue[1]
+        let serena = catalogue[2]
         #expect(ToolsLogic.steps(for: rtk, in: .codex) == [.change(.remove), .change(.repair)])
         #expect(ToolsLogic.steps(for: rtk, in: .claude).isEmpty)
         #expect(ToolsLogic.steps(for: rtk, in: .openCode) == [.change(.install)])
@@ -99,12 +108,14 @@ import Testing
     }
 
     @Test func turnsOnOneClientOrAll() {
-        let all = Tool(id: "context7", name: "Context7", states: [.codex: .missing, .claude: .missing, .openCode: .configured],
-                       disabled: Set(Client.allCases), supportedActions: [.install])
+        let all = Tool(
+            id: "context7", name: "Context7", states: [.codex: .missing, .claude: .missing, .openCode: .configured],
+            disabled: Set(Client.allCases), supportedActions: [.install])
         #expect(ToolsLogic.groups([all]).switchedOff.map(\.id) == ["context7"])
         #expect(ToolsLogic.turnOnClients(all) == Client.allCases)
         #expect(ToolsLogic.switchCommand(all, on: true, clients: Client.allCases).arguments == ["mcp", "enable", "context7"])
-        #expect(ToolsLogic.switchCommand(all, on: false, clients: [.claude]).arguments
+        #expect(
+            ToolsLogic.switchCommand(all, on: false, clients: [.claude]).arguments
                 == ["mcp", "disable", "context7", "--client", "claude"])
         // Off in two of three: the CLI can't do exactly those two, so the strip lists the clients.
         let two = Tool(id: "x", name: "X", states: all.states, disabled: [.codex, .claude])
@@ -119,8 +130,9 @@ import Testing
 
     /// A switched-off tool's update counts in Need attention, so its strip has to name it.
     @Test func switchedOffToolNamesItsUpdate() {
-        var tool = Tool(id: "context7", name: "Context7", states: [.codex: .missing], disabled: [.codex],
-                        currentVersion: "4.0.6", catalogVersion: "4.9.15")
+        var tool = Tool(
+            id: "context7", name: "Context7", states: [.codex: .missing], disabled: [.codex],
+            currentVersion: "4.0.6", catalogVersion: "4.9.15")
         #expect(ToolsLogic.attention([tool]).note == "1 update")
         #expect(ToolsLogic.stripText(tool) == "Looks up library docs and examples · 4.9.15 is available")
         tool.currentVersion = "4.9.15"

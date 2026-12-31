@@ -1,32 +1,33 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 @Suite struct ArtifactsTests {
     /// Captured from `kedvio artifacts list --json` (CLI 0.4.14).
     private let listSample = #"""
-    [
-      {
-        "id": "64f607bb334f4bf96e9bc2a23dd071e43e9a55bc5ea3a413ad19ce963bd756ac",
-        "byte_count": 281,
-        "line_count": 6,
-        "created_at": "2026-12-08T13:48:46.975243Z",
-        "client": "claude"
-      },
-      {
-        "id": "4ad22e287700b91baa5e3ec18f11bc64c38e24da9a1a91b434b064dc59f48a52",
-        "byte_count": 10915,
-        "line_count": 264,
-        "created_at": "2026-12-08T13:46:46Z",
-        "client": "opencode"
-      }
-    ]
-    """#
+        [
+          {
+            "id": "64f607bb334f4bf96e9bc2a23dd071e43e9a55bc5ea3a413ad19ce963bd756ac",
+            "byte_count": 281,
+            "line_count": 6,
+            "created_at": "2026-12-08T13:48:46.975243Z",
+            "client": "claude"
+          },
+          {
+            "id": "4ad22e287700b91baa5e3ec18f11bc64c38e24da9a1a91b434b064dc59f48a52",
+            "byte_count": 10915,
+            "line_count": 264,
+            "created_at": "2026-12-08T13:46:46Z",
+            "client": "opencode"
+          }
+        ]
+        """#
 
     /// Captured from `kedvio manage query --kind storage --json` (CLI 0.4.14).
     private let storageSample = #"""
-    {"data":{"artifactBytes":22815,"artifactCount":3,"automaticCleanup":false,"defaultMaxMb":50,"defaultRetentionDays":7},"executable":"/usr/local/bin/kedvio","kind":"storage","root":"/Users/me/Library/Application Support/Kedvio","schema":1}
-    """#
+        {"data":{"artifactBytes":22815,"artifactCount":3,"automaticCleanup":false,"defaultMaxMb":50,"defaultRetentionDays":7},"executable":"/usr/local/bin/kedvio","kind":"storage","root":"/Users/me/Library/Application Support/Kedvio","schema":1}
+        """#
 
     private func artifact(_ id: String, _ bytes: Int, _ created: Date) -> Artifact {
         Artifact(id: id, byteCount: bytes, lineCount: 1, createdAt: created, client: "codex")
@@ -49,8 +50,12 @@ import Testing
     @Test func decodeFailureIsAnError() {
         // Not a list, a missing field and an unreadable time each throw, never an empty list.
         #expect(throws: DecodingError.self) { try Artifacts.decodeList(Data(#"{"artifacts":[]}"#.utf8)) }
-        #expect(throws: DecodingError.self) { try Artifacts.decodeList(Data(#"[{"id":"a","line_count":1,"created_at":"2026-12-08T13:46:46Z","client":"claude"}]"#.utf8)) }
-        #expect(throws: DecodingError.self) { try Artifacts.decodeList(Data(#"[{"id":"a","byte_count":1,"line_count":1,"created_at":"yesterday","client":"claude"}]"#.utf8)) }
+        #expect(throws: DecodingError.self) {
+            try Artifacts.decodeList(Data(#"[{"id":"a","line_count":1,"created_at":"2026-12-08T13:46:46Z","client":"claude"}]"#.utf8))
+        }
+        #expect(throws: DecodingError.self) {
+            try Artifacts.decodeList(Data(#"[{"id":"a","byte_count":1,"line_count":1,"created_at":"yesterday","client":"claude"}]"#.utf8))
+        }
         #expect(throws: (any Error).self) { try Artifacts.decodeList(Data("Error: storage unavailable".utf8)) }
         do {
             _ = try Artifacts.decodeList(Data(#"[{"id":"a"}]"#.utf8))
@@ -80,8 +85,11 @@ import Testing
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         func figures(_ extra: String) throws -> StorageSummary.Figures {
-            try decoder.decode(StorageSummary.self, from: Data(
-                #"{"data":{"artifactBytes":0,"artifactCount":0,"defaultMaxMb":50,"defaultRetentionDays":7\#(extra)},"root":"/r"}"#.utf8)).data
+            try decoder.decode(
+                StorageSummary.self,
+                from: Data(
+                    #"{"data":{"artifactBytes":0,"artifactCount":0,"defaultMaxMb":50,"defaultRetentionDays":7\#(extra)},"root":"/r"}"#.utf8)
+            ).data
         }
         let ranges = #","retentionDaysRange":[1,90],"maxMbRange":[10,500]"#
         let chosen = try figures(#","automaticCleanup":true,"retentionDays":45,"maxMb":100"# + ranges)
@@ -99,14 +107,17 @@ import Testing
         // One change never carries the other limit, which may be out of date on screen.
         #expect(SavedOutputLimits.change(days: 14).arguments == ["artifacts", "limits", "--days", "14"])
         #expect(SavedOutputLimits.change(maxMb: 100).arguments == ["artifacts", "limits", "--max-mb", "100"])
-        #expect(SavedOutputLimits.reset(days: 14, maxMb: 50).arguments
-            == ["artifacts", "limits", "--days", "14", "--max-mb", "50"])
+        #expect(
+            SavedOutputLimits.reset(days: 14, maxMb: 50).arguments
+                == ["artifacts", "limits", "--days", "14", "--max-mb", "50"])
     }
 
     @Test func sortByAgeThenId() {
         let now = Date(timeIntervalSince1970: 1_000_000)
-        let items = [artifact("b", 10, now), artifact("a", 30, now), artifact("c", 20, now.addingTimeInterval(-60)),
-                     artifact("d", 5, now.addingTimeInterval(60))]
+        let items = [
+            artifact("b", 10, now), artifact("a", 30, now), artifact("c", 20, now.addingTimeInterval(-60)),
+            artifact("d", 5, now.addingTimeInterval(60)),
+        ]
         #expect(Artifacts.sorted(items, by: ArtifactSort()).map(\.id) == ["d", "a", "b", "c"])
         #expect(Artifacts.sorted(items, by: ArtifactSort(column: .age, descending: false)).map(\.id) == ["c", "a", "b", "d"])
         #expect(Artifacts.sorted(items, by: ArtifactSort(column: .size)).map(\.id) == ["a", "c", "b", "d"])
@@ -151,9 +162,11 @@ import Testing
         let now = Date(timeIntervalSince1970: 10_000_000)
         let day: TimeInterval = 86_400
         let mb = 1_048_576
-        let items = [artifact("old", 100, now.addingTimeInterval(-10 * day)),
-                     artifact("mid", mb, now.addingTimeInterval(-2 * day)),
-                     artifact("new", mb, now.addingTimeInterval(-1 * day))]
+        let items = [
+            artifact("old", 100, now.addingTimeInterval(-10 * day)),
+            artifact("mid", mb, now.addingTimeInterval(-2 * day)),
+            artifact("new", mb, now.addingTimeInterval(-1 * day)),
+        ]
         #expect(Artifacts.reclaimable(items, days: 7, maxMb: 50, now: now) == 100)
         #expect(Artifacts.reclaimable(items, days: 7, maxMb: 1, now: now) == 100 + mb)
         #expect(Artifacts.reclaimable([], days: 7, maxMb: 1, now: now) == 0)
@@ -184,12 +197,13 @@ import Testing
     private let storage = #"{"data":{"artifactBytes":1,"artifactCount":1,"defaultMaxMb":50,"defaultRetentionDays":7},"root":"/r"}"#
 
     @Test func malformedListIsAnError() async throws {
-        let cli = try fakeCLI("""
-        case "$1" in
-          manage) echo '\(storage)' ;;
-          artifacts) echo 'not json' ;;
-        esac
-        """)
+        let cli = try fakeCLI(
+            """
+            case "$1" in
+              manage) echo '\(storage)' ;;
+              artifacts) echo 'not json' ;;
+            esac
+            """)
         defer { try? FileManager.default.removeItem(at: cli) }
         let state = ArtifactsState(executable: cli)
         await state.refresh()
@@ -199,12 +213,13 @@ import Testing
 
     /// 20,000 outputs are over 4 MB of list, the usual limit for one CLI read.
     @Test func loadsAVeryLongList() async throws {
-        let cli = try fakeCLI("""
-        case "$1" in
-          manage) echo '\(storage)' ;;
-          artifacts) awk 'BEGIN { printf "["; for (i = 0; i < 20000; i++) printf "%s{\\"id\\":\\"%064d\\",\\"byte_count\\":3,\\"line_count\\":1,\\"created_at\\":\\"2026-12-08T13:46:46Z\\",\\"client\\":\\"codex\\",\\"command\\":\\"%080d\\"}", (i ? "," : ""), i, i; print "]" }' ;;
-        esac
-        """)
+        let cli = try fakeCLI(
+            """
+            case "$1" in
+              manage) echo '\(storage)' ;;
+              artifacts) awk 'BEGIN { printf "["; for (i = 0; i < 20000; i++) printf "%s{\\"id\\":\\"%064d\\",\\"byte_count\\":3,\\"line_count\\":1,\\"created_at\\":\\"2026-12-08T13:46:46Z\\",\\"client\\":\\"codex\\",\\"command\\":\\"%080d\\"}", (i ? "," : ""), i, i; print "]" }' ;;
+            esac
+            """)
         defer { try? FileManager.default.removeItem(at: cli) }
         let state = ArtifactsState(executable: cli)
         await state.refresh()
@@ -214,15 +229,19 @@ import Testing
 
     @Test func loadsThenKeepsDataWhenARefreshFails() async throws {
         let marker = scratch.appendingPathComponent("kedvio-artifacts-fail-\(UUID().uuidString)")
-        let cli = try fakeCLI("""
-        if [ -f '\(marker.path)' ]; then echo 'simulated failure' >&2; exit 1; fi
-        case "$1" in
-          manage) echo '\(storage)' ;;
-          artifacts) echo '[{"id":"abc","byte_count":3,"line_count":1,"created_at":"2026-12-08T13:46:46Z","client":"codex"}]' ;;
-          expand) echo 'Error expanding artifact: artifact not found' >&2; exit 1 ;;
-        esac
-        """)
-        defer { try? FileManager.default.removeItem(at: cli); try? FileManager.default.removeItem(at: marker) }
+        let cli = try fakeCLI(
+            """
+            if [ -f '\(marker.path)' ]; then echo 'simulated failure' >&2; exit 1; fi
+            case "$1" in
+              manage) echo '\(storage)' ;;
+              artifacts) echo '[{"id":"abc","byte_count":3,"line_count":1,"created_at":"2026-12-08T13:46:46Z","client":"codex"}]' ;;
+              expand) echo 'Error expanding artifact: artifact not found' >&2; exit 1 ;;
+            esac
+            """)
+        defer {
+            try? FileManager.default.removeItem(at: cli)
+            try? FileManager.default.removeItem(at: marker)
+        }
         let state = ArtifactsState(executable: cli)
         await state.refresh()
         let snapshot = try #require(state.load.value)
@@ -233,7 +252,10 @@ import Testing
         let item = snapshot.items[0]
         state.sheet = .expand(item)
         await state.expand(item)
-        guard case .failed(let message) = state.expandPhase else { Issue.record("expected a failure"); return }
+        guard case .failed(let message) = state.expandPhase else {
+            Issue.record("expected a failure")
+            return
+        }
         #expect(message.lowercased().contains("artifact not found"))
 
         try Data().write(to: marker)

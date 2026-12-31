@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 private func status(backlog: Int?) throws -> TranscriptStatus {
@@ -8,9 +9,10 @@ private func status(backlog: Int?) throws -> TranscriptStatus {
 }
 
 private func compaction(now: Double?, nowExtra: Double?, extra: [Double] = [0.1, 0, 0.5]) -> ContextTuning.Compaction {
-    .init(growth: 500, after: 37_000, reread: 0, assumed: false, observed: 1, recorded: 1, trigger: now.map(Int.init), fromSetting: false,
-          curve: .init(values: [60_000, 70_000, 270_000], extra: extra, now: now, nowExtra: nowExtra, lean: 70_000...70_000),
-          leanestCost: 1_000_000, compactionsAtLeanest: 4)
+    .init(
+        growth: 500, after: 37_000, reread: 0, assumed: false, observed: 1, recorded: 1, trigger: now.map(Int.init), fromSetting: false,
+        curve: .init(values: [60_000, 70_000, 270_000], extra: extra, now: now, nowExtra: nowExtra, lean: 70_000...70_000),
+        leanestCost: 1_000_000, compactionsAtLeanest: 4)
 }
 
 @Suite struct ContextAdviceVerdicts {
@@ -70,8 +72,10 @@ private func compaction(now: Double?, nowExtra: Double?, extra: [Double] = [0.1,
     }
 
     @Test @MainActor func figuresShowToolsBeforeAnyClientIsRead() {
-        let rows = [ContextFigures.Source(name: "RTK", tokens: 110_000),
-                    ContextFigures.Source(name: "Outline", tokens: 21_000)]
+        let rows = [
+            ContextFigures.Source(name: "RTK", tokens: 110_000),
+            ContextFigures.Source(name: "Outline", tokens: 21_000),
+        ]
         let cells = ContextFigures.cells(added: rows, folded: 745_000, saved: 759_000, state: ContextWindowState())
         #expect(cells.map(\.value) == ["131K", "759K", nil, nil])
         #expect(cells[0].note == "RTK ~110K · Outline ~21K")
@@ -125,8 +129,9 @@ private func compaction(now: Double?, nowExtra: Double?, extra: [Double] = [0.1,
     private let start = Date(timeIntervalSince1970: 1_796_000_000)
 
     private func point(_ session: String, _ minute: Double, _ context: Int, agent: Bool = false) -> TranscriptTimeline.Point {
-        .init(at: start.addingTimeInterval(minute * 60), session: session, model: "gpt-5.5", window: 400_000,
-              agent: agent, counts: .init(input: context, read: context / 2, write: nil, output: 10))
+        .init(
+            at: start.addingTimeInterval(minute * 60), session: session, model: "gpt-5.5", window: 400_000,
+            agent: agent, counts: .init(input: context, read: context / 2, write: nil, output: 10))
     }
 
     @Test func contextInsightPeakAndMedian() {
@@ -208,25 +213,28 @@ private func compaction(now: Double?, nowExtra: Double?, extra: [Double] = [0.1,
                         "counts":{"input":276038,"read":275879,"write":157,"output":246}}],
              "compactions":[{"at":"2026-12-07T02:09:00Z","session":"371e","before":300000,"after":30000,"automatic":true}]}
             """
-        let timeline = try ContextWindowState.decode(TranscriptTimeline.self, Data(json.utf8),
-                                                     command: ["metrics", "transcripts", "timeline", "--json"])
+        let timeline = try ContextWindowState.decode(
+            TranscriptTimeline.self, Data(json.utf8),
+            command: ["metrics", "transcripts", "timeline", "--json"])
         #expect(timeline.points.first?.context == 276_038)
         #expect(timeline.points.first?.at == Date(timeIntervalSince1970: 1_796_609_280))
         #expect(timeline.compactions.first?.automatic == true)
     }
 
     @Test func statusKeepsRetiredBefore() throws {
-        let status = try ContextWindowState.decode(TranscriptStatus.self,
-                                                   Data(#"{"enabled":true,"retired_before":"2026-11-30T10:00:00Z","coverage":{"backlog":3}}"#.utf8),
-                                                   command: ["metrics", "transcripts", "status", "--json"])
+        let status = try ContextWindowState.decode(
+            TranscriptStatus.self,
+            Data(#"{"enabled":true,"retired_before":"2026-11-30T10:00:00Z","coverage":{"backlog":3}}"#.utf8),
+            command: ["metrics", "transcripts", "status", "--json"])
         #expect(status.foldedBefore != nil)
         #expect(status.coverage?.backlog == 3)
     }
 
     @Test func unreadableOutputNamesTheCommand() {
         do {
-            _ = try ContextWindowState.decode(TranscriptTimeline.self, Data(#"{"enabled":true,"points":"no"}"#.utf8),
-                                              command: ["metrics", "transcripts", "timeline", "--json"])
+            _ = try ContextWindowState.decode(
+                TranscriptTimeline.self, Data(#"{"enabled":true,"points":"no"}"#.utf8),
+                command: ["metrics", "transcripts", "timeline", "--json"])
             Issue.record("expected a decoding failure")
         } catch let error as CLIError {
             #expect(error.kind == .decoding)

@@ -5,6 +5,8 @@ struct ActivityBreakdown: View {
     let report: ActivityReport
     let page: ActivityPage
     let catalogue: [Tool]
+    /// The clients with output folding on, which count as set up even without tools.
+    var agentsOn: [Client] = []
     var rtk: DashboardTotals.RTK? = nil
     /// RTK's own commands in this range, when the core lists them.
     var rtkCommands: [RecordedEvent]? = nil
@@ -16,16 +18,22 @@ struct ActivityBreakdown: View {
     var body: some View {
         if let records = report.recordedEvents {
             if records.count != report.eventCount {
-                EmptyCard("Incomplete event details",
-                          detail: "The snapshot holds \(records.count.usFormatted()) records but the period report counts \(report.eventCount.usFormatted()).") {
+                EmptyCard(
+                    "Incomplete event details",
+                    detail:
+                        "The snapshot holds \(records.count.usFormatted()) records but the period report counts \(report.eventCount.usFormatted())."
+                ) {
                     Button("Open Events", action: openAllEvents).buttonStyle(.kedvioSecondary)
                 }
             } else if page == .clients {
-                ClientActivityList(records: records, commands: rtkCommands ?? [], days: report.days, catalogue: catalogue, openEvents: openEvents)
+                ClientActivityList(
+                    records: records, commands: rtkCommands ?? [], days: report.days, catalogue: catalogue, agentsOn: agentsOn,
+                    openEvents: openEvents)
             } else {
-                CompressionPage(records: records, rtk: rtk?.status == "available" ? rtk : nil,
-                                commands: rtkCommands ?? [], range: report.days.map(\.date),
-                                openOptimizer: openOptimizer, openEvents: openEvents)
+                CompressionPage(
+                    records: records, rtk: rtk?.status == "available" ? rtk : nil,
+                    commands: rtkCommands ?? [], range: report.days.map(\.date),
+                    openOptimizer: openOptimizer, openEvents: openEvents)
             }
         } else {
             EmptyCard("Event details unavailable", detail: "This version of the CLI doesn't report events one by one.")
@@ -51,11 +59,13 @@ private struct CompressionPage: View {
         let lines = Breakdown.lines(records: records, rtk: rtk, commands: commands, range: range)
         let hooks = Breakdown.hookRuns(records, range: range)
         if lines.isEmpty {
-            EmptyCard("No folded output in this range",
-                      detail: hooks > 0
-                        ? "\(hooks.usFormatted()) \(hooks == 1 ? "command was" : "commands were") routed to RTK, but RTK reported no savings for these days."
-                        : "Long command output appears here once Kedvio folds it for an agent.",
-                      ghost: .bars) {
+            EmptyCard(
+                "No folded output in this range",
+                detail: hooks > 0
+                    ? "\(hooks.usFormatted()) \(hooks == 1 ? "command was" : "commands were") routed to RTK, but RTK reported no savings for these days."
+                    : "Long command output appears here once Kedvio folds it for an agent.",
+                ghost: .bars
+            ) {
                 if let openOptimizer {
                     Button("Open Optimizer", action: openOptimizer).buttonStyle(.kedvioSecondary)
                 }
@@ -68,9 +78,10 @@ private struct CompressionPage: View {
                     KedvioCard("Savings by day") {
                         Text("Tokens saved")
                     } content: {
-                        SourceDayChart(range: range, points: Breakdown.daily(records: records, rtk: rtk, range: range),
-                                       order: lines.contains { $0.kind == .rtk } ? Self.series : [Breakdown.foldSeries],
-                                       palette: Self.palette)
+                        SourceDayChart(
+                            range: range, points: Breakdown.daily(records: records, rtk: rtk, range: range),
+                            order: lines.contains { $0.kind == .rtk } ? Self.series : [Breakdown.foldSeries],
+                            palette: Self.palette)
                     }
                 } trailing: {
                     KedvioCard("Top sources") {
@@ -82,17 +93,20 @@ private struct CompressionPage: View {
                 KedvioCard("Per tool", flush: true) {
                     Text("This range")
                 } content: {
-                    CompressionTable(lines: lines, hooks: Breakdown.hookCategories(records, range: range),
-                                     hookRuns: hooks, commands: Breakdown.topCommands(commands, range: range),
-                                     openEvents: openEvents)
+                    CompressionTable(
+                        lines: lines, hooks: Breakdown.hookCategories(records, range: range),
+                        hookRuns: hooks, commands: Breakdown.topCommands(commands, range: range),
+                        openEvents: openEvents)
                 }
             }
         }
     }
 
     private static let series = [CompressionBreakdown.foldSeries, CompressionBreakdown.rtkSeries]
-    private static let palette = [CompressionBreakdown.foldSeries: KedvioTheme.series[0],
-                                  CompressionBreakdown.rtkSeries: KedvioTheme.series[1]]
+    private static let palette = [
+        CompressionBreakdown.foldSeries: KedvioTheme.series[0],
+        CompressionBreakdown.rtkSeries: KedvioTheme.series[1],
+    ]
 }
 
 /// Savings by day on Overview's chart, with its bars/lines choice, split by Folding and RTK,
@@ -112,16 +126,23 @@ private struct SourceDayChart: View {
         let peak = range.max { breakdown.total($0) < breakdown.total($1) }
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(peak.map { "Peak " + $0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                    + " · ~" + KedvioFormat.compact(breakdown.total($0)) + " tokens" } ?? " ")
-                    .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary).monospacedDigit()
+                Text(
+                    peak.map {
+                        "Peak " + $0.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                            + " · ~" + KedvioFormat.compact(breakdown.total($0)) + " tokens"
+                    } ?? " "
+                )
+                .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary).monospacedDigit()
                 Spacer()
-                SegmentedChoice(options: [("Bars", false), ("Lines", true)], selection: $lines,
-                                symbols: ["chart.bar.fill", "chart.xyaxis.line"])
-                    .accessibilityLabel("Chart style")
+                SegmentedChoice(
+                    options: [("Bars", false), ("Lines", true)], selection: $lines,
+                    symbols: ["chart.bar.fill", "chart.xyaxis.line"]
+                )
+                .accessibilityLabel("Chart style")
             }
-            StackedDailyChart(days: range.map { ActivityDay(date: $0, records: []) }, breakdown: breakdown, metric: .tokens,
-                              selected: $pin.day, hovered: $hover.day, height: 120, focus: hover.series, lines: lines)
+            StackedDailyChart(
+                days: range.map { ActivityDay(date: $0, records: []) }, breakdown: breakdown, metric: .tokens,
+                selected: $pin.day, hovered: $hover.day, height: 120, focus: hover.series, lines: lines)
             HStack(spacing: 16) {
                 ForEach(breakdown.series) { series in
                     HStack(spacing: 5) {
@@ -143,8 +164,9 @@ extension UsageBreakdown {
         var values: [Date: [String: Int]] = [:]
         for point in points { values[calendar.startOfDay(for: point.day), default: [:]][point.series, default: 0] += point.value }
         series = order.map { name in
-            UsageSeries(name: name, color: palette[name] ?? KedvioTheme.bar,
-                        tokens: points.filter { $0.series == name }.reduce(0) { $0 + $1.value }, events: 0)
+            UsageSeries(
+                name: name, color: palette[name] ?? KedvioTheme.bar,
+                tokens: points.filter { $0.series == name }.reduce(0) { $0 + $1.value }, events: 0)
         }
         self.values = values
         rtkBySeries = [:]
@@ -182,10 +204,14 @@ private struct CompressionTable: View {
                 if line.kind == .rtk {
                     rtkRows(line, layout: layout)
                 } else {
-                    TableRow { openEvents(line.name) } content: { row(line, layout: layout, nested: false) }
-                        .help("Show \(line.name) events")
-                        .accessibilityLabel(line.spoken)
-                        .accessibilityHint("Shows events for this tool")
+                    TableRow {
+                        openEvents(line.name)
+                    } content: {
+                        row(line, layout: layout, nested: false)
+                    }
+                    .help("Show \(line.name) events")
+                    .accessibilityLabel(line.spoken)
+                    .accessibilityHint("Shows events for this tool")
                 }
             }
             if hookRuns > 0 { hookFootnote }
@@ -215,12 +241,16 @@ private struct CompressionTable: View {
         .lineLimit(1)
     }
 
-    @ViewBuilder private func row(_ line: CompressionBreakdown.Line, layout: KedvioTheme.Layout.Width, nested: Bool,
-                                  disclosure: Bool? = nil) -> some View {
+    @ViewBuilder private func row(
+        _ line: CompressionBreakdown.Line, layout: KedvioTheme.Layout.Width, nested: Bool,
+        disclosure: Bool? = nil
+    ) -> some View {
         if layout == .compact {
             HStack(spacing: KedvioTheme.Space.l) {
-                name(line, nested: nested, disclosure: disclosure, detail: "\(line.runs.usFormatted()) \(line.runs == 1 ? "run" : "runs") · "
-                     + (line.reduction.map { BreakdownTable.percent($0) + " smaller" } ?? "no reduction measured"))
+                name(
+                    line, nested: nested, disclosure: disclosure,
+                    detail: "\(line.runs.usFormatted()) \(line.runs == 1 ? "run" : "runs") · "
+                        + (line.reduction.map { BreakdownTable.percent($0) + " smaller" } ?? "no reduction measured"))
                 saved(line, strong: !nested)
             }
             .lineLimit(1)
@@ -309,13 +339,19 @@ private struct CompressionTable: View {
             if rtkOpen.on {
                 ForEach(commands.rows, id: \.name) { command in
                     divider(indent: Column.disclosure + KedvioTheme.Space.m)
-                    TableRow { openEvents("rtk") } content: { row(command, layout: layout, nested: true) }
-                        .help("Show RTK's commands")
-                        .accessibilityLabel(command.spoken)
+                    TableRow {
+                        openEvents("rtk")
+                    } content: {
+                        row(command, layout: layout, nested: true)
+                    }
+                    .help("Show RTK's commands")
+                    .accessibilityLabel(command.spoken)
                 }
                 if commands.more > 0 {
                     divider(indent: Column.disclosure + KedvioTheme.Space.m)
-                    Button { openEvents("rtk") } label: {
+                    Button {
+                        openEvents("rtk")
+                    } label: {
                         Text("\(commands.more.usFormatted()) more \(commands.more == 1 ? "command" : "commands") in Events")
                             .font(KedvioFont.caption).foregroundStyle(KedvioTheme.accent)
                             .padding(.leading, inset + Column.disclosure + KedvioTheme.Space.m)
@@ -360,7 +396,6 @@ private final class Disclosure: ObservableObject {
 enum CompressionBreakdown {
     static let foldSeries = "Output folding"
     static let rtkSeries = "RTK"
-    static let hookName = "rtk · hook"
 
     /// One line of the per-tool table.
     struct Line: Equatable {
@@ -405,28 +440,35 @@ enum CompressionBreakdown {
     /// The table's lines, most tokens saved first: a line per folding tool, then RTK's line for
     /// this range from its daily ledger, or from its commands in the range when the core has no
     /// ledger days. RTK's all-time totals never enter the table.
-    static func lines(records: [RecordedEvent], rtk: DashboardTotals.RTK?, commands: [RecordedEvent],
-                      range: [Date]) -> [Line] {
+    static func lines(
+        records: [RecordedEvent], rtk: DashboardTotals.RTK?, commands: [RecordedEvent],
+        range: [Date]
+    ) -> [Line] {
         let folds = records.filter { $0.source != "rtk" && !$0.isToolCall && inRange($0.timestamp, range) }
         var lines = Dictionary(grouping: folds, by: \.toolName).map { name, events in
-            Line(name: name, kind: .fold, runs: events.count,
-                 before: events.reduce(0) { $0 + $1.inputBytes }, after: events.reduce(0) { $0 + $1.outputBytes },
-                 saved: ActivityDay(date: .now, records: events).estimatedTokens,
-                 failedOpen: events.filter { $0.failedOpen == true }.count)
+            Line(
+                name: name, kind: .fold, runs: events.count,
+                before: events.reduce(0) { $0 + $1.inputBytes }, after: events.reduce(0) { $0 + $1.outputBytes },
+                saved: ActivityDay(date: .now, records: events).estimatedTokens,
+                failedOpen: events.filter { $0.failedOpen == true }.count)
         }
         let inRangeCommands = commands.filter { inRange($0.timestamp, range) }
         if let dated = rtk?.ledger(in: range), dated.commands > 0 || dated.saved > 0 {
             // Sizes from the commands that report both, as Events counts them, so the two pages agree.
             let listed = !inRangeCommands.isEmpty
-            lines.append(Line(name: "rtk", kind: .rtk, runs: dated.commands,
-                              before: listed ? inRangeCommands.compactMap(\.countedInputTokens).reduce(0, +) : dated.input,
-                              after: listed ? inRangeCommands.compactMap(\.countedOutputTokens).reduce(0, +) : dated.output,
-                              saved: dated.saved))
+            lines.append(
+                Line(
+                    name: "rtk", kind: .rtk, runs: dated.commands,
+                    before: listed ? inRangeCommands.compactMap(\.countedInputTokens).reduce(0, +) : dated.input,
+                    after: listed ? inRangeCommands.compactMap(\.countedOutputTokens).reduce(0, +) : dated.output,
+                    saved: dated.saved))
         } else if !inRangeCommands.isEmpty {
-            lines.append(Line(name: "rtk", kind: .rtk, runs: inRangeCommands.count,
-                              before: inRangeCommands.compactMap(\.countedInputTokens).reduce(0, +),
-                              after: inRangeCommands.compactMap(\.countedOutputTokens).reduce(0, +),
-                              saved: inRangeCommands.compactMap(\.savedTokens).reduce(0, +)))
+            lines.append(
+                Line(
+                    name: "rtk", kind: .rtk, runs: inRangeCommands.count,
+                    before: inRangeCommands.compactMap(\.countedInputTokens).reduce(0, +),
+                    after: inRangeCommands.compactMap(\.countedOutputTokens).reduce(0, +),
+                    saved: inRangeCommands.compactMap(\.savedTokens).reduce(0, +)))
         }
         return lines.sorted { ($0.saved ?? 0, $1.name) > ($1.saved ?? 0, $0.name) }
     }
@@ -435,10 +477,11 @@ enum CompressionBreakdown {
     static func topCommands(_ commands: [RecordedEvent], range: [Date], limit: Int = 5) -> (rows: [Line], more: Int) {
         let grouped = Dictionary(grouping: commands.filter { inRange($0.timestamp, range) }, by: \.displayName)
             .map { name, rows in
-                Line(name: name, kind: .command, runs: rows.count,
-                     before: rows.compactMap(\.countedInputTokens).reduce(0, +),
-                     after: rows.compactMap(\.countedOutputTokens).reduce(0, +),
-                     saved: rows.compactMap(\.savedTokens).reduce(0, +))
+                Line(
+                    name: name, kind: .command, runs: rows.count,
+                    before: rows.compactMap(\.countedInputTokens).reduce(0, +),
+                    after: rows.compactMap(\.countedOutputTokens).reduce(0, +),
+                    saved: rows.compactMap(\.savedTokens).reduce(0, +))
             }
             .sorted { ($0.saved ?? 0, $1.name) > ($1.saved ?? 0, $0.name) }
         let shown = Array(grouped.prefix(limit))
@@ -476,7 +519,8 @@ enum CompressionBreakdown {
     /// The top `limit` sources by value; the rest fold into one "Other (n)" row per series, so the
     /// ranking never takes more than `limit + 1` rows.
     static func ranked(_ items: [(label: String, series: String, value: Int)], limit: Int = 5)
-        -> (order: [String], segments: [BarSegment]) {
+        -> (order: [String], segments: [BarSegment])
+    {
         let sorted = items.sorted { $0.value != $1.value ? $0.value > $1.value : $0.label < $1.label }
         let kept = Array(sorted.prefix(limit))
         var segments = kept.map { BarSegment(label: $0.label, series: $0.series, value: $0.value) }
@@ -494,14 +538,18 @@ enum CompressionBreakdown {
     }
 
     /// Tokens saved on each day of the range: folds from the ledger, RTK from its daily ledger.
-    static func daily(records: [RecordedEvent], rtk: DashboardTotals.RTK?, range: [Date],
-                      calendar: Calendar = .current) -> [DayPoint] {
+    static func daily(
+        records: [RecordedEvent], rtk: DashboardTotals.RTK?, range: [Date],
+        calendar: Calendar = .current
+    ) -> [DayPoint] {
         let folds = records.filter { $0.source != "rtk" && !$0.isToolCall && inRange($0.timestamp, range) }
         var points = Dictionary(grouping: folds) { calendar.startOfDay(for: $0.timestamp) }
             // Estimated the same way as the table's fold lines, so the key's total matches the figures.
             .map { DayPoint(day: $0.key, series: foldSeries, value: ActivityDay(date: $0.key, records: $0.value).estimatedTokens ?? 0) }
         if rtk?.ledger(in: range) != nil, let byDay = rtk?.savedByDay {
-            points += range.compactMap { day in byDay[calendar.startOfDay(for: day)].map { DayPoint(day: day, series: rtkSeries, value: $0) } }
+            points += range.compactMap { day in
+                byDay[calendar.startOfDay(for: day)].map { DayPoint(day: day, series: rtkSeries, value: $0) }
+            }
         }
         return points
     }
@@ -518,20 +566,26 @@ enum CompressionBreakdown {
         let runs = folds.reduce(0) { $0 + $1.runs }
         let foldSaved = folds.compactMap(\.saved).reduce(0, +)
         var cells = [
-            KPICell("Tokens saved", value: KedvioFormat.compact(saved),
-                    note: rtkLine.map { "Folding ~\(KedvioFormat.compact(foldSaved)) · RTK ~\(KedvioFormat.compact($0.saved ?? 0))" }
-                        ?? "From folded bytes",
-                    valueTint: saved > 0 ? KedvioTheme.signal : nil,
-                    help: "Estimated tokens kept out of the model in this range."),
+            KPICell(
+                "Tokens saved", value: KedvioFormat.compact(saved),
+                note: rtkLine.map { "Folding ~\(KedvioFormat.compact(foldSaved)) · RTK ~\(KedvioFormat.compact($0.saved ?? 0))" }
+                    ?? "From folded bytes",
+                valueTint: saved > 0 ? KedvioTheme.signal : nil,
+                help: "Estimated tokens kept out of the model in this range."),
             // Overview's figure: same label, same one-decimal percent.
-            KPICell("Fold reduction", value: reduction.map { ($0 / 100).formatted(.percent.precision(.fractionLength(1)).locale(KedvioFormat.us)) },
-                    note: input > 0 ? "\(KedvioFormat.bytes(input)) in → \(KedvioFormat.bytes(output)) out" : "No folds in this range"),
-            KPICell("Folded outputs", value: runs.usFormatted(),
-                    note: folds.count == 1 ? "1 tool" : "\(folds.count) tools"),
+            KPICell(
+                "Fold reduction",
+                value: reduction.map { ($0 / 100).formatted(.percent.precision(.fractionLength(1)).locale(KedvioFormat.us)) },
+                note: input > 0 ? "\(KedvioFormat.bytes(input)) in → \(KedvioFormat.bytes(output)) out" : "No folds in this range"),
+            KPICell(
+                "Folded outputs", value: runs.usFormatted(),
+                note: folds.count == 1 ? "1 tool" : "\(folds.count) tools"),
         ]
         if let rtkLine {
-            cells.append(KPICell("RTK commands", value: rtkLine.runs.usFormatted(),
-                                 note: rtkLine.saved.map { "~\(KedvioFormat.compact($0)) tokens saved" }))
+            cells.append(
+                KPICell(
+                    "RTK commands", value: rtkLine.runs.usFormatted(),
+                    note: rtkLine.saved.map { "~\(KedvioFormat.compact($0)) tokens saved" }))
         }
         return cells
     }

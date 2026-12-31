@@ -32,9 +32,8 @@ enum KedvioTheme {
     static let segment = adaptive(dark: 0x4A4A52, light: 0xFFFFFF)
     /// Card and list edges: one solid line, never translucent.
     static let line = adaptive(dark: 0x333339, light: 0xE3E3E8)
-    /// Neutral chart columns and the hover step above them; the pinned column alone is `signal`.
+    /// Neutral chart columns; the pinned column alone is `signal`.
     static let bar = adaptive(dark: 0x4A4A55, light: 0xCFCFD6)
-    static let barHover = adaptive(dark: 0x5C5C68, light: 0xB9B9C2)
     /// Lowest-contrast text: disabled labels, placeholder glyphs, the sidebar guide line.
     static let inkFaint = adaptive(dark: 0x6E6E78, light: 0xB9B9C2)
     /// Outline badges, chart rules and, through `ControlEdge`, control edges.
@@ -62,9 +61,6 @@ enum KedvioTheme {
     /// Glyph on a solid accent fill (switch thumb, checkbox tick).
     static let onAccent = adaptive(dark: 0x14142A, light: 0xFFFFFF)
 
-    /// One-hue data: every ordinary column is the accent dimmed, hover and ranking
-    /// bars one step up, and the selected column the full `accent`. Each clears 3:1 for a mark.
-    static let dataMuted = adaptive(dark: 0x6C7299, light: 0x8A90CF)
     /// Hovered column, ranking and share bars (#8992C6).
     static let dataMid = adaptive(dark: 0x8992C6, light: 0x6970C9)
     /// Categorical series for several entities in one chart, in this fixed order; never cycled.
@@ -72,10 +68,10 @@ enum KedvioTheme {
     /// (lightness band, chroma floor, colour-blind and normal separation, 3:1 contrast) in both
     /// appearances. Green, amber and red stay out: they mean savings, warning and danger.
     static let series: [Color] = [
-        adaptive(dark: 0x6A78CD, light: 0x4F46E5), // periwinkle
-        adaptive(dark: 0x15A8AE, light: 0x0097AB), // teal
-        adaptive(dark: 0xB3621E, light: 0xD67523), // orange
-        adaptive(dark: 0xAF4A88, light: 0xA12D79)  // plum
+        adaptive(dark: 0x6A78CD, light: 0x4F46E5),  // periwinkle
+        adaptive(dark: 0x15A8AE, light: 0x0097AB),  // teal
+        adaptive(dark: 0xB3621E, light: 0xD67523),  // orange
+        adaptive(dark: 0xAF4A88, light: 0xA12D79),  // plum
     ]
     /// The savings hue: tokens saved, reduction, the live dot, "Configured" and finished steps.
     /// Same green in both appearances; text-safe.
@@ -85,10 +81,6 @@ enum KedvioTheme {
     static let signalMuted = adaptive(dark: 0x4A4A55, light: 0xCFCFD6)
     /// Ground under a signal badge or a selected chart column.
     static let signalSoft = adaptive(dark: 0x1E3A2B, light: 0xE4F6EC)
-    /// Outline of a signal mark where an edge is needed.
-    static let signalLine = adaptive(dark: 0x6FD99B, light: 0x147A45, darkAlpha: 0.35, lightAlpha: 0.30)
-    /// Glyph on a solid signal disc or checkbox.
-    static let onSignal = adaptive(dark: 0x062413, light: 0xFFFFFF)
     /// Second data series only: input bytes beside output, "before" in a comparison.
     static let dataInput = adaptive(dark: 0x7AA7FF, light: 0x2B5EC1)
     /// Inactive bars, meter tracks and chart gridlines.
@@ -101,12 +93,8 @@ enum KedvioTheme {
     static let dangerSoft = adaptive(dark: 0xFF7A6E, light: 0xC4302A, darkAlpha: 0.12, lightAlpha: 0.07)
     /// Tint laid over the menu bar panel's glass.
     static let glassTint = adaptive(dark: 0x141518, light: 0xF7F7F5, darkAlpha: 0.14, lightAlpha: 0.25)
-    /// Ground of a grouped list inside the translucent panel: one fill per group.
-    static let glassFill = adaptive(dark: 0xFFFFFF, light: 0xFFFFFF, darkAlpha: 0.05, lightAlpha: 0.60)
     /// Hover wash and neutral icon tiles on glass.
     static let glassFillHover = adaptive(dark: 0xFFFFFF, light: 0x000000, darkAlpha: 0.07, lightAlpha: 0.05)
-    /// One-pixel edge for glass groups and the panel shell.
-    static let glassStroke = adaptive(dark: 0xFFFFFF, light: 0x000000, darkAlpha: 0.08, lightAlpha: 0.06)
 
     /// Loading placeholders: the control fill, and the step the shimmer passes over it.
     static let skeleton = control
@@ -178,17 +166,6 @@ enum KedvioTheme {
             }
         }
 
-        /// Popovers and the chart hover readout.
-        struct Popover: ViewModifier {
-            @Environment(\.colorScheme) private var scheme
-            func body(content: Content) -> some View {
-                let dark = scheme == .dark
-                content
-                    .shadow(color: .black.opacity(dark ? 0.30 : 0.06), radius: 4, y: 2)
-                    .shadow(color: .black.opacity(dark ? 0.55 : 0.16), radius: 22, y: 16)
-            }
-        }
-
         /// The 1 pt shadow a keycap casts so it reads as a key.
         struct Key: ViewModifier {
             func body(content: Content) -> some View {
@@ -218,8 +195,6 @@ enum KedvioTheme {
         static let section: CGFloat = 16
         /// Deprecated: use `Space.xxl` (sheet padding). Kept for page files; remove with them.
         static let page: CGFloat = 20
-        /// The compact page head row (title, sentence, status).
-        static let pageHead: CGFloat = 34
         static let sidebarWidth: CGFloat = 212
         /// The sidebar in windows narrower than `Layout.roomyWindow`, so content keeps its room.
         static let sidebarNarrow: CGFloat = 184
@@ -233,9 +208,8 @@ enum KedvioTheme {
         /// Height of the window's bottom bars: the page footer and the sidebar's Settings bar share it,
         /// so their top hairlines meet in one line across the window.
         static let bar: CGFloat = 40
-        /// Chart heights: in a card, inline in a row or tile, and in the menu-bar panel.
+        /// Chart heights: in a card, and in the menu-bar panel.
         static let chart: CGFloat = 160
-        static let chartInline: CGFloat = 72
         static let chartMenu: CGFloat = 58
 
         /// Sheet widths. The width actually used is `SheetScaffold.width(for:window:)`, so every
@@ -297,17 +271,18 @@ enum KedvioTheme {
     }
 
     private static func adaptive(dark: UInt32, light: UInt32, darkAlpha: CGFloat = 1, lightAlpha: CGFloat = 1) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            let value = isDark ? dark : light
-            return NSColor(srgbRed: CGFloat((value >> 16) & 0xFF) / 255,
-                           green: CGFloat((value >> 8) & 0xFF) / 255,
-                           blue: CGFloat(value & 0xFF) / 255,
-                           alpha: isDark ? darkAlpha : lightAlpha)
-        })
+        Color(
+            nsColor: NSColor(name: nil) { appearance in
+                let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                let value = isDark ? dark : light
+                return NSColor(
+                    srgbRed: CGFloat((value >> 16) & 0xFF) / 255,
+                    green: CGFloat((value >> 8) & 0xFF) / 255,
+                    blue: CGFloat(value & 0xFF) / 255,
+                    alpha: isDark ? darkAlpha : lightAlpha)
+            })
     }
 }
-
 
 /// The edge of a control, card or label: `active` (focus, a chosen filter) when given, else a
 /// `quiet` line that becomes the 3:1 `controlBorder` with Increase Contrast.

@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Testing
+
 @testable import KedvioWorkspace
 
 @MainActor @Suite struct KeyboardScrollTests {
@@ -29,7 +30,8 @@ import Testing
         let page = Flipped(frame: NSRect(x: 0, y: 0, width: 300, height: 300))
         let inner = NSScrollView(frame: NSRect(x: 20, y: 20, width: 200, height: 100))
         let cover = NSView(frame: inner.frame)
-        page.addSubview(inner); page.addSubview(cover)
+        page.addSubview(inner)
+        page.addSubview(cover)
         outer.documentView = page
         window.contentView = outer
         let probe = KeyboardScrollProbe()

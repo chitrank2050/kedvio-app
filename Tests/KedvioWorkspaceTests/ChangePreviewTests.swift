@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 /// The reviewed-change path: what is planned, what a plan must echo, and how an apply ends.
@@ -25,19 +26,25 @@ import Testing
     }
 
     @Test func argumentsPerRequest() throws {
-        #expect(try ChangePreview.arguments(for: .recording(RecordingChange(enabled: true)))
-            == ["--action", "set-output-recording", "--enabled", "true"])
-        #expect(try ChangePreview.arguments(for: .prune(PruneChange(days: 14, maxMb: 512)))
-            == ["--action", "prune-artifacts", "--days", "14", "--max-mb", "512"])
-        #expect(try ChangePreview.arguments(for: .removeAll(RemoveAllChange(clients: [.codex, .claude])))
-            == ["--action", "remove-all-managed", "--managed-client", "codex", "--managed-client", "claude"])
+        #expect(
+            try ChangePreview.arguments(for: .recording(RecordingChange(enabled: true)))
+                == ["--action", "set-output-recording", "--enabled", "true"])
+        #expect(
+            try ChangePreview.arguments(for: .prune(PruneChange(days: 14, maxMb: 512)))
+                == ["--action", "prune-artifacts", "--days", "14", "--max-mb", "512"])
+        #expect(
+            try ChangePreview.arguments(for: .removeAll(RemoveAllChange(clients: [.codex, .claude])))
+                == ["--action", "remove-all-managed", "--managed-client", "codex", "--managed-client", "claude"])
         let rtk = try #require(Tool.examples.first { $0.id == "rtk" })
-        #expect(try ChangePreview.arguments(for: .setup(SetupChange(client: .claude, tools: [rtk])))
-            == ["--action", "setup-client", "--client", "claude", "--tools", "rtk"])
-        #expect(try ChangePreview.arguments(for: .mcp(connect))
-            == ["--action", "connect-mcp", "--client", "codex", "--workspace-root", "/repo", "--artifact-id", "a1"])
-        #expect(try ChangePreview.arguments(for: .mcp(MCPChange(action: .disconnect, client: "codex", clientName: "Codex")))
-            == ["--action", "disconnect-mcp", "--client", "codex"])
+        #expect(
+            try ChangePreview.arguments(for: .setup(SetupChange(client: .claude, tools: [rtk])))
+                == ["--action", "setup-client", "--client", "claude", "--tools", "rtk"])
+        #expect(
+            try ChangePreview.arguments(for: .mcp(connect))
+                == ["--action", "connect-mcp", "--client", "codex", "--workspace-root", "/repo", "--artifact-id", "a1"])
+        #expect(
+            try ChangePreview.arguments(for: .mcp(MCPChange(action: .disconnect, client: "codex", clientName: "Codex")))
+                == ["--action", "disconnect-mcp", "--client", "codex"])
         // Connecting without a workspace grant is never planned.
         #expect(throws: (any Error).self) {
             try ChangePreview.arguments(for: .mcp(MCPChange(action: .connect, client: "codex", clientName: "Codex")))
@@ -57,7 +64,8 @@ import Testing
     @Test func matchesRejectsWrongClient() throws {
         let other = try request(#"{"action":"connect-mcp","client":"claude","workspace_roots":["/repo"],"artifact_ids":["a1"]}"#)
         #expect(!ChangePreview.matches(other, .mcp(connect)))
-        let widerGrant = try request(#"{"action":"connect-mcp","client":"codex","workspace_roots":["/repo","/home"],"artifact_ids":["a1"]}"#)
+        let widerGrant = try request(
+            #"{"action":"connect-mcp","client":"codex","workspace_roots":["/repo","/home"],"artifact_ids":["a1"]}"#)
         #expect(!ChangePreview.matches(widerGrant, .mcp(connect)))
         let flipped = try request(#"{"action":"set-output-recording","enabled":false}"#)
         #expect(!ChangePreview.matches(flipped, .recording(RecordingChange(enabled: true))))
@@ -92,6 +100,23 @@ import Testing
         #expect(state.unconfirmed)
         #expect(state.message?.hasPrefix(ChangePreview.unconfirmedMessage) == true)
         #expect(!state.applying)
+    }
+
+    /// A record that still says "running" isn't a result: "Check again" stays until it is one.
+    @MainActor @Test func aRunningChangeIsNotAResult() async throws {
+        let cli = try fakeCLI(
+            #"[ -e "$0.done" ] && s=completed || s=running; echo "{\"schema\":1,\"id\":\"p1\",\"status\":\"$s\",\"committed\":[]}""#)
+        let preview = ChangePreview(id: "p1", executable: cli, expiresAt: Date().addingTimeInterval(600), effects: [])
+        let state = ReviewState(executable: cli)
+        await state.apply(preview)
+        #expect(state.unconfirmed)
+        #expect(state.result == nil)
+        await state.checkAgain()
+        #expect(state.unconfirmed)
+        try Data().write(to: URL(fileURLWithPath: cli.path + ".done"))
+        await state.checkAgain()
+        #expect(!state.unconfirmed)
+        #expect(state.result?.status == "completed")
     }
 
     @Test func noUnscopedRepair() throws {

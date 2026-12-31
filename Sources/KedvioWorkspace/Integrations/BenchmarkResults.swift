@@ -58,8 +58,10 @@ struct BenchmarkResults: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(KedvioTheme.Space.l)
-                            .background(KedvioTheme.surfaceSunken,
-                                        in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous))
+                            .background(
+                                KedvioTheme.surfaceSunken,
+                                in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous)
+                            )
                             .padding([.horizontal, .bottom], KedvioTheme.Space.xl)
                             .transition(.opacity)
                     }
@@ -75,14 +77,19 @@ struct BenchmarkResults: View {
         let output = report.fixtures.reduce(0) { $0 + $1.output }
         let read = report.ledger.last { $0.name.hasSuffix("read") }
         return [
-            KPICell("Status command", value: status.map { figure($0.p50) }, unit: status == nil ? nil : "ms",
-                    note: status.map { "p95 \(ms($0.p95))" } ?? "Not measured"),
-            KPICell("Hook start-up", value: hook.map { figure($0.p50) }, unit: hook == nil ? nil : "ms",
-                    note: hook.map { "Added per command · p95 \(ms($0.p95))" } ?? "Not measured"),
-            KPICell("Folding", value: input > 0 ? percent(1 - Double(output) / Double(input)) : nil,
-                    note: input > 0 ? "\(KedvioFormat.bytes(input)) → \(KedvioFormat.bytes(output)), \(report.fixtures.count) samples" : "Not measured"),
-            KPICell("Ledger read", value: read.map { figure($0.p50) }, unit: read == nil ? nil : "ms",
-                    note: read.map { $0.name.replacingOccurrences(of: " · read", with: "") } ?? "Not measured")
+            KPICell(
+                "Status command", value: status.map { figure($0.p50) }, unit: status == nil ? nil : "ms",
+                note: status.map { "p95 \(ms($0.p95))" } ?? "Not measured"),
+            KPICell(
+                "Hook start-up", value: hook.map { figure($0.p50) }, unit: hook == nil ? nil : "ms",
+                note: hook.map { "Added per command · p95 \(ms($0.p95))" } ?? "Not measured"),
+            KPICell(
+                "Folding", value: input > 0 ? percent(1 - Double(output) / Double(input)) : nil,
+                note: input > 0
+                    ? "\(KedvioFormat.bytes(input)) → \(KedvioFormat.bytes(output)), \(report.fixtures.count) samples" : "Not measured"),
+            KPICell(
+                "Ledger read", value: read.map { figure($0.p50) }, unit: read == nil ? nil : "ms",
+                note: read.map { $0.name.replacingOccurrences(of: " · read", with: "") } ?? "Not measured"),
         ]
     }
 
@@ -131,7 +138,10 @@ private struct RangeTable: View {
                 Group {
                     if layout == .compact {
                         VStack(alignment: .leading, spacing: KedvioTheme.Space.s) {
-                            HStack(spacing: KedvioTheme.Space.l) { name(row); figures(row) }
+                            HStack(spacing: KedvioTheme.Space.l) {
+                                name(row)
+                                figures(row)
+                            }
                             RangeBar(p50: row.p50, p95: row.p95, peak: peak)
                         }
                         .padding(.vertical, KedvioTheme.Space.m)
@@ -227,7 +237,9 @@ private struct FixtureTable: View {
                 .frame(maxWidth: .infinity, minHeight: KedvioTheme.Metric.rowTall, alignment: .leading)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(fixture.name)
-                .accessibilityValue("\(BenchmarkResults.percent(fixture.reduction)) smaller, \(KedvioFormat.bytes(fixture.input)) to \(KedvioFormat.bytes(fixture.output))")
+                .accessibilityValue(
+                    "\(BenchmarkResults.percent(fixture.reduction)) smaller, \(KedvioFormat.bytes(fixture.input)) to \(KedvioFormat.bytes(fixture.output))"
+                )
             }
         }
     }

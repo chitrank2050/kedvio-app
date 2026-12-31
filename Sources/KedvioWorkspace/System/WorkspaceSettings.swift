@@ -66,7 +66,8 @@ struct MetricsStatus: Equatable {
     }
 
     /// The decoding message the rest of the app uses, for output this parser can't read.
-    static let unreadable = "Kedvio couldn't read the CLI's `kedvio metrics status` output (field `Stored events`). Update Kedvio or the CLI."
+    static let unreadable =
+        "Kedvio couldn't read the CLI's `kedvio metrics status` output (field `Stored events`). Update Kedvio or the CLI."
 }
 
 /// What `kedvio update --check` said, as one line for the Updates card.
@@ -98,7 +99,10 @@ enum TranscriptAccounting: Equatable {
     case on, off, unavailable
 
     init(_ provider: MeasurementSettings.Provider) {
-        guard let report = provider.report else { self = .unavailable; return }
+        guard let report = provider.report else {
+            self = .unavailable
+            return
+        }
         self = report.enabled ? .on : .off
     }
 
@@ -149,14 +153,16 @@ enum SavedOutputLimits {
 
     /// Sets both again, which a damaged limits file needs.
     static func reset(days: Int, maxMb: Int) -> CommandAction {
-        change("Keeps each saved output for \(dayLabel(days)) and all of them within \(maxMb) MB. Anything past that is deleted, oldest first,",
-               ["--days", String(days), "--max-mb", String(maxMb)])
+        change(
+            "Keeps each saved output for \(dayLabel(days)) and all of them within \(maxMb) MB. Anything past that is deleted, oldest first,",
+            ["--days", String(days), "--max-mb", String(maxMb)])
     }
 
     private static func change(_ effect: String, _ limits: [String]) -> CommandAction {
-        CommandAction(title: "Change saved output limits",
-                      detail: effect + " the next time an output is saved. A deleted output can't be expanded again.",
-                      arguments: ["artifacts", "limits"] + limits, confirmTitle: "Change limits")
+        CommandAction(
+            title: "Change saved output limits",
+            detail: effect + " the next time an output is saved. A deleted output can't be expanded again.",
+            arguments: ["artifacts", "limits"] + limits, confirmTitle: "Change limits")
     }
 }
 
@@ -262,7 +268,8 @@ private final class SettingsState: ObservableObject {
         guard update != .checking else { return }
         update = .checking
         do {
-            update = UpdateCheck.from(output: String(decoding: try await KedvioCLI.run(["update", "--check"], timeout: .slowRead), as: UTF8.self))
+            update = UpdateCheck.from(
+                output: String(decoding: try await KedvioCLI.run(["update", "--check"], timeout: .slowRead), as: UTF8.self))
         } catch {
             update = .failed(CLIMessage.text(for: error))
         }
@@ -294,16 +301,20 @@ struct WorkspaceSettings: View {
     @AppStorage("showMenuBar") private var showMenuBar = true
     @AppStorage(AppearanceChoice.key) private var appearance = AppearanceChoice.system.rawValue
     @AppStorage("getStarted.hidden") private var getStartedHidden = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var state = SettingsState()
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: KedvioTheme.Metric.section) {
-                    PageHeader(title: Self.title, subtitle: SettingsModel.subtitle,
-                               status: SettingsModel.status(loading: state.loading, checked: state.checked,
-                                                            issue: state.measurementIssue, hasData: state.measurements != nil))
-                        .id(Self.title)
+                    PageHeader(
+                        title: Self.title, subtitle: SettingsModel.subtitle,
+                        status: SettingsModel.status(
+                            loading: state.loading, checked: state.checked,
+                            issue: state.measurementIssue, hasData: state.measurements != nil)
+                    )
+                    .id(Self.title)
                     ForEach(SettingsSection.allCases) { section in
                         // Section titles sit above their grouped card, as in macOS Settings.
                         VStack(alignment: .leading, spacing: KedvioTheme.Space.m) {
@@ -346,16 +357,20 @@ struct WorkspaceSettings: View {
             Task { await state.checkForUpdate() }
         }
         .sheet(item: $state.recordingChange) { change in
-            ChangeReview(change: .recording(change), sample: false, width: KedvioTheme.Metric.Sheet.medium.rawValue, refresh: state.refresh).kedvioSheet()
+            ChangeReview(change: .recording(change), sample: false, width: KedvioTheme.Metric.Sheet.medium.rawValue, refresh: state.refresh)
+                .kedvioSheet()
         }
         .sheet(item: $state.transcriptChange) { change in
-            ChangeReview(change: .transcripts(change), sample: false, width: KedvioTheme.Metric.Sheet.medium.rawValue, refresh: state.refresh).kedvioSheet()
+            ChangeReview(
+                change: .transcripts(change), sample: false, width: KedvioTheme.Metric.Sheet.medium.rawValue, refresh: state.refresh
+            ).kedvioSheet()
         }
         .sheet(item: $state.command) { action in
             CommandSheet(action: action) { await state.refresh() }.kedvioSheet()
         }
         .sheet(item: $state.removal) { change in
-            ChangeReview(change: .removeAll(change), sample: false, width: KedvioTheme.Metric.Sheet.medium.rawValue, refresh: state.refresh).kedvioSheet()
+            ChangeReview(change: .removeAll(change), sample: false, width: KedvioTheme.Metric.Sheet.medium.rawValue, refresh: state.refresh)
+                .kedvioSheet()
         }
     }
 
@@ -368,11 +383,12 @@ struct WorkspaceSettings: View {
 
     private func scroll(_ proxy: ScrollViewProxy, to section: SettingsSection, animated: Bool) {
         guard animated || section != .general else { return }
+        let motion = reduceMotion ? nil : KedvioMotion.page
         if section == .general {
             // General comes first, so asking for it shows the page's own header too.
-            withAnimation(KedvioMotion.page) { proxy.scrollTo(Self.title, anchor: .top) }
+            withAnimation(motion) { proxy.scrollTo(Self.title, anchor: .top) }
         } else if animated {
-            withAnimation(KedvioMotion.page) { proxy.scrollTo(section, anchor: .top) }
+            withAnimation(motion) { proxy.scrollTo(section, anchor: .top) }
         } else {
             proxy.scrollTo(section, anchor: .top)
         }
@@ -394,15 +410,21 @@ struct WorkspaceSettings: View {
     private var general: some View {
         SettingsCard {
             SettingsRow("Theme", detail: SettingsModel.themeDescription, first: true) {
-                SegmentedChoice(options: AppearanceChoice.allCases.map { ($0.title, $0.rawValue) },
-                                selection: Binding(get: { AppearanceChoice.stored(appearance).rawValue }, set: { value in
-                                    appearance = value
-                                    AppearanceChoice.stored(value).apply()
-                                }))
+                SegmentedChoice(
+                    options: AppearanceChoice.allCases.map { ($0.title, $0.rawValue) },
+                    selection: Binding(
+                        get: { AppearanceChoice.stored(appearance).rawValue },
+                        set: { value in
+                            appearance = value
+                            AppearanceChoice.stored(value).apply()
+                        })
+                )
                 .accessibilityLabel("Theme")
             }
-            SettingsRow("Open at login", detail: "Starts Kedvio in the menu bar when you log in.",
-                        issue: state.loginIssue) {
+            SettingsRow(
+                "Open at login", detail: "Starts Kedvio in the menu bar when you log in.",
+                issue: state.loginIssue
+            ) {
                 SettingsSwitch("Open at login", isOn: Binding(get: { state.openAtLogin }, set: state.setOpenAtLogin))
             }
             SettingsRow("Show in the menu bar", detail: "This week's savings and client status, one click away.") {
@@ -420,17 +442,24 @@ struct WorkspaceSettings: View {
     @ViewBuilder private var measurement: some View {
         if let measurements = state.measurements {
             SettingsCard {
-                SettingsRow("Record savings",
-                            detail: "Aggregate counts only. No prompts, documents or transcripts are stored.", first: true) {
+                SettingsRow(
+                    "Record savings",
+                    detail: "Aggregate counts only. No prompts, documents or transcripts are stored.", first: true
+                ) {
                     // The switch opens the reviewed plan; it shows the stored state until that is applied.
-                    SettingsSwitch("Record savings", isOn: Binding(
-                        get: { SettingsModel.recordingSwitch(stored: measurements.outputRecording, requested: state.recordingChange) },
-                        set: { state.recordingChange = RecordingChange(enabled: $0) }))
-                        .disabled(state.loading)
-                        .help("Shows the change for review before anything is written")
+                    SettingsSwitch(
+                        "Record savings",
+                        isOn: Binding(
+                            get: { SettingsModel.recordingSwitch(stored: measurements.outputRecording, requested: state.recordingChange) },
+                            set: { state.recordingChange = RecordingChange(enabled: $0) })
+                    )
+                    .disabled(state.loading)
+                    .help("Shows the change for review before anything is written")
                 }
-                SettingsRow("Stored events", detail: ContextPath.display(KedvioPaths.root.appendingPathComponent("metrics.jsonl").path), path: true,
-                            issue: state.metricsIssue) {
+                SettingsRow(
+                    "Stored events", detail: ContextPath.display(KedvioPaths.root.appendingPathComponent("metrics.jsonl").path), path: true,
+                    issue: state.metricsIssue
+                ) {
                     Text(state.metrics.map { KedvioFormat.grouped($0.storedEvents) } ?? "—")
                         .font(KedvioFont.bodyEmphasis).monospacedDigit().foregroundStyle(KedvioTheme.ink)
                 }
@@ -454,9 +483,9 @@ struct WorkspaceSettings: View {
                 Button(accounting == .on ? "Turn off" : "Turn on") {
                     state.transcriptChange = TranscriptChange(client: client, enabled: accounting != .on)
                 }
-                    .buttonStyle(.kedvioSecondarySmall)
-                    .accessibilityLabel("\(accounting == .on ? "Turn off" : "Turn on") reading \(client.name) transcripts")
-                    .help("Shows the change for review before anything is written")
+                .buttonStyle(.kedvioSecondarySmall)
+                .accessibilityLabel("\(accounting == .on ? "Turn off" : "Turn on") reading \(client.name) transcripts")
+                .help("Shows the change for review before anything is written")
             } else {
                 StatusPill(accounting == .on ? .ok : .neutral, accounting.word)
                     .accessibilityLabel("\(client.name) transcripts \(accounting.word)")
@@ -466,25 +495,44 @@ struct WorkspaceSettings: View {
 
     @ViewBuilder private var savedOutputs: some View {
         if let storage = state.storage {
-            let days = SavedOutputLimits.days(storage), megabytes = SavedOutputLimits.megabytes(storage)
+            let days = SavedOutputLimits.days(storage)
+            let megabytes = SavedOutputLimits.megabytes(storage)
             SettingsCard {
                 if days.isEmpty || megabytes.isEmpty {
                     SettingsRow("Limits", detail: "Update the Kedvio CLI to choose how long full tool outputs are kept.", first: true) {
                         EmptyView()
                     }
                 } else {
-                    SettingsRow("Keep for", detail: "Full tool outputs the optimizer shortened, so they can be expanded later. Older ones are deleted automatically.",
-                                first: true,
-                                issue: storage.limitsDamaged ? "The saved limits can't be read, so nothing is deleted automatically. Choose a value to set them again." : nil) {
-                        SegmentMenu(options: days.map { (SavedOutputLimits.dayLabel($0), $0) },
-                                    selection: limit(storage.retentionDays) { storage.limitsDamaged ? SavedOutputLimits.reset(days: $0, maxMb: storage.megabytes) : SavedOutputLimits.change(days: $0) })
-                            .accessibilityLabel("Keep saved outputs for")
+                    SettingsRow(
+                        "Keep for",
+                        detail:
+                            "Full tool outputs the optimizer shortened, so they can be expanded later. Older ones are deleted automatically.",
+                        first: true,
+                        issue: storage.limitsDamaged
+                            ? "The saved limits can't be read, so nothing is deleted automatically. Choose a value to set them again." : nil
+                    ) {
+                        SegmentMenu(
+                            options: days.map { (SavedOutputLimits.dayLabel($0), $0) },
+                            selection: limit(storage.retentionDays) {
+                                storage.limitsDamaged
+                                    ? SavedOutputLimits.reset(days: $0, maxMb: storage.megabytes) : SavedOutputLimits.change(days: $0)
+                            }
+                        )
+                        .accessibilityLabel("Keep saved outputs for")
                     }
-                    SettingsRow("Use at most", detail: "Past this, the oldest are deleted first. \(KedvioFormat.bytes(storage.artifactBytes)) used now.",
-                                issue: state.storageIssue) {
-                        SegmentMenu(options: megabytes.map { ("\($0) MB", $0) },
-                                    selection: limit(storage.maxMb) { storage.limitsDamaged ? SavedOutputLimits.reset(days: storage.days, maxMb: $0) : SavedOutputLimits.change(maxMb: $0) })
-                            .accessibilityLabel("Space for saved outputs")
+                    SettingsRow(
+                        "Use at most",
+                        detail: "Past this, the oldest are deleted first. \(KedvioFormat.bytes(storage.artifactBytes)) used now.",
+                        issue: state.storageIssue
+                    ) {
+                        SegmentMenu(
+                            options: megabytes.map { ("\($0) MB", $0) },
+                            selection: limit(storage.maxMb) {
+                                storage.limitsDamaged
+                                    ? SavedOutputLimits.reset(days: storage.days, maxMb: $0) : SavedOutputLimits.change(maxMb: $0)
+                            }
+                        )
+                        .accessibilityLabel("Space for saved outputs")
                     }
                 }
             }
@@ -518,15 +566,20 @@ struct WorkspaceSettings: View {
                 }
             }
             if let newer = workspace.newerCLI, let installed = workspace.cliVersion {
-                SettingsRow("Kedvio CLI", detail: "Yours is \(installed); this app includes \(newer). Updating keeps your history and a copy of \(installed).",
-                            note: updateNote, issue: workspace.updateCLIIssue ?? updateIssue) {
+                SettingsRow(
+                    "Kedvio CLI",
+                    detail: "Yours is \(installed); this app includes \(newer). Updating keeps your history and a copy of \(installed).",
+                    note: updateNote, issue: workspace.updateCLIIssue ?? updateIssue
+                ) {
                     Button(workspace.updatingCLI ? "Updating…" : "Update to \(newer)") { Task { await workspace.updateCLI() } }
                         .buttonStyle(.kedvioSecondarySmall)
                         .disabled(workspace.updatingCLI)
                 }
             } else {
-                SettingsRow("Kedvio CLI", detail: "Checks GitHub for a newer CLI release. Checking changes nothing.",
-                            note: updateNote, issue: updateIssue) {
+                SettingsRow(
+                    "Kedvio CLI", detail: "Checks GitHub for a newer CLI release. Checking changes nothing.",
+                    note: updateNote, issue: updateIssue
+                ) {
                     Button(state.update == .checking ? "Checking…" : "Check for updates") {
                         Task { await state.checkForUpdate() }
                     }
@@ -535,8 +588,10 @@ struct WorkspaceSettings: View {
                     .help("Runs kedvio update --check")
                 }
             }
-            SettingsRow("Catalogue tools",
-                        detail: "Moves every Kedvio-owned tool to its catalogue version. Configs are backed up and verified.") {
+            SettingsRow(
+                "Catalogue tools",
+                detail: "Moves every Kedvio-owned tool to its catalogue version. Configs are backed up and verified."
+            ) {
                 Button("Update all") {
                     state.command = CommandAction(
                         title: "Update catalogue tools",
@@ -576,6 +631,18 @@ struct WorkspaceSettings: View {
                 Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Self.dataFolder]) }
                     .buttonStyle(.kedvioSecondarySmall)
             }
+            SettingsRow("Help", detail: "Read the docs, or tell us what went wrong.") {
+                HStack(spacing: KedvioTheme.Space.s) {
+                    Button("Read the docs") { NSWorkspace.shared.open(HelpLink.docs) }
+                    Button("Report a problem") { NSWorkspace.shared.open(HelpLink.issues) }
+                }
+                .buttonStyle(.kedvioSecondarySmall)
+            }
+            if let licence = Bundle.main.url(forResource: "Sparkle-LICENSE", withExtension: "txt") {
+                SettingsRow("Licences", detail: "App updates use Sparkle. For the CLI's, run kedvio licenses.") {
+                    Button("Show Sparkle's") { NSWorkspace.shared.open(licence) }.buttonStyle(.kedvioSecondarySmall)
+                }
+            }
         }
     }
 
@@ -598,24 +665,32 @@ struct WorkspaceSettings: View {
 
     private var uninstall: some View {
         SettingsCard {
-            SettingsRow("Remove Kedvio integrations",
-                        detail: "Removes Kedvio-owned tools and config entries from the clients you pick, after a backup. The Kedvio CLI and your data stay.",
-                        first: true) {
+            SettingsRow(
+                "Remove Kedvio integrations",
+                detail:
+                    "Removes Kedvio-owned tools and config entries from the clients you pick, after a backup. The Kedvio CLI and your data stay.",
+                first: true
+            ) {
                 Button("Remove") {
                     state.removal = RemoveAllChange(clients: Client.allCases.filter { state.removalClients.contains($0) })
                 }
                 .buttonStyle(.kedvioDanger)
                 .disabled(state.removalClients.isEmpty)
-                .help(state.removalClients.isEmpty ? "Pick at least one client" : "Shows every file the removal would change before anything is written")
+                .help(
+                    state.removalClients.isEmpty
+                        ? "Pick at least one client" : "Shows every file the removal would change before anything is written")
             }
             SettingsFootnote(nil) {
                 WrappingRow(spacing: KedvioTheme.Space.xl) {
                     ForEach(Client.allCases) { client in
-                        Toggle(client.rawValue, isOn: Binding(
-                            get: { state.removalClients.contains(client) },
-                            set: { on in
-                                if on { state.removalClients.insert(client) } else { state.removalClients.remove(client) }
-                            }))
+                        Toggle(
+                            client.rawValue,
+                            isOn: Binding(
+                                get: { state.removalClients.contains(client) },
+                                set: { on in
+                                    if on { state.removalClients.insert(client) } else { state.removalClients.remove(client) }
+                                })
+                        )
                         .toggleStyle(.checkbox)
                         .font(KedvioFont.caption)
                         .foregroundStyle(KedvioTheme.inkSecondary)
@@ -623,6 +698,14 @@ struct WorkspaceSettings: View {
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Clients to remove from")
+            }
+            SettingsRow(
+                "Delete the app",
+                detail:
+                    "Remove the integrations first. To remove the CLI and your history too, run kedvio uninstall in Terminal. Then quit Kedvio and move it to the Trash."
+            ) {
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL]) }
+                    .buttonStyle(.kedvioSecondarySmall)
             }
         }
     }
@@ -638,8 +721,8 @@ private struct SettingsCard<Content: View>: View {
         VStack(spacing: 0) {
             content
         }
-            .clipShape(RoundedRectangle(cornerRadius: KedvioTheme.Radius.surface, style: .continuous))
-            .modifier(SurfaceCard())
+        .clipShape(RoundedRectangle(cornerRadius: KedvioTheme.Radius.surface, style: .continuous))
+        .modifier(SurfaceCard())
     }
 }
 
@@ -662,8 +745,10 @@ private struct SettingsRow<Control: View>: View {
     var issue: String?
     @ViewBuilder var control: Control
 
-    init(_ title: String, detail: String, path: Bool = false, first: Bool = false, note: String? = nil,
-         issue: String? = nil, @ViewBuilder control: () -> Control) {
+    init(
+        _ title: String, detail: String, path: Bool = false, first: Bool = false, note: String? = nil,
+        issue: String? = nil, @ViewBuilder control: () -> Control
+    ) {
         self.title = title
         self.detail = detail
         self.path = path

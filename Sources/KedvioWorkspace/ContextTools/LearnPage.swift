@@ -60,7 +60,10 @@ struct LearnPreview: Decodable {
     /// The query's envelope: `{"data": …}` on success, `{"error": {"code", "message"}}` on failure
     /// (with a non-zero exit and nothing on stderr, so the message is read from here).
     private struct Envelope: Decodable {
-        struct Failure: Decodable { let code: String; let message: String }
+        struct Failure: Decodable {
+            let code: String
+            let message: String
+        }
         let data: LearnPreview?
         let error: Failure?
     }
@@ -76,7 +79,10 @@ struct LearnPreview: Decodable {
         }
         if let failure = envelope.error { throw CLIError(message: failure.message) }
         guard let preview = envelope.data else {
-            throw CLIError(.decoding, message: "Kedvio couldn't read the CLI's `manage query --kind learn-preview` output (field `data`). Update Kedvio or the CLI.")
+            throw CLIError(
+                .decoding,
+                message:
+                    "Kedvio couldn't read the CLI's `manage query --kind learn-preview` output (field `data`). Update Kedvio or the CLI.")
         }
         return preview
     }
@@ -84,10 +90,13 @@ struct LearnPreview: Decodable {
 
 @MainActor
 final class LearnState: ContextRun<LearnPreview> {
-    @Published var workspace = ContextWorkspace.initial
-    @Published var target = "AGENTS.md"
+    @Published var workspace = ContextWorkspace.initial { didSet { if workspace != oldValue { forget() } } }
+    @Published var target = "AGENTS.md" { didSet { if target != oldValue { forget() } } }
     @Published var commits = "50" {
-        didSet { let clean = digits(commits); if clean != commits { commits = clean } }
+        didSet {
+            let clean = digits(commits)
+            if clean != commits { commits = clean }
+        }
     }
     /// Rule ids the person keeps; every rule starts selected.
     @Published var selected: Set<String> = []
@@ -113,8 +122,10 @@ final class LearnState: ContextRun<LearnPreview> {
     var targetPath: String { Self.targetPath(workspace: workspace, target: target) }
 
     nonisolated static func previewArguments(workspace: String, target: String, commits: String) -> [String] {
-        ["manage", "query", "--kind", "learn-preview", "--workspace", (workspace.trimmed as NSString).expandingTildeInPath,
-         "--target", targetPath(workspace: workspace, target: target), "--commit-count", commits, "--json"]
+        [
+            "manage", "query", "--kind", "learn-preview", "--workspace", (workspace.trimmed as NSString).expandingTildeInPath,
+            "--target", targetPath(workspace: workspace, target: target), "--commit-count", commits, "--json",
+        ]
     }
 
     func run() {
@@ -150,11 +161,17 @@ struct LearnView: View {
     @ObservedObject var state: LearnState
 
     var body: some View {
-        KedvioPage(title: "Learn from failures", subtitle: ContextPath.subtitle("Find recurring failures and review suggested guidelines", in: state.workspace),
-                   inlineAction: AnyView(
-                       ContextToolRunButton(title: state.load.value == nil ? "Analyze" : "Analyze again", busy: state.load.isLoading, disabled: !state.canRun, symbol: "lightbulb",
-                                            prominent: state.load.value?.nothingToLearn ?? true) { state.run() }
-                   )) {
+        KedvioPage(
+            title: "Learn from failures",
+            subtitle: ContextPath.subtitle("Find recurring failures and review suggested guidelines", in: state.workspace),
+            inlineAction: AnyView(
+                ContextToolRunButton(
+                    title: state.load.value == nil ? "Analyze" : "Analyze again", busy: state.load.isLoading, disabled: !state.canRun,
+                    symbol: "lightbulb",
+                    prominent: state.load.value?.nothingToLearn ?? true
+                ) { state.run() }
+            )
+        ) {
             EmptyView()
         } content: {
             ContextToolInputs {
@@ -165,19 +182,27 @@ struct LearnView: View {
             }
             switch state.load {
             case .idle:
-                ContextPlaceholder(title: "No analysis yet",
-                           detail: "Reads the repository's recent commits for failures that keep coming back and drafts guidelines for your instruction file. You choose what to keep; this preview writes nothing.",
-                           action: state.workspace.trimmed.isEmpty ? "Choose repository" : nil,
-                           perform: { choosePath(into: $state.workspace) },
-                           footnote: state.workspace.trimmed.isEmpty ? "Or paste a path in the Workspace field above" : state.canRun ? "Press ⌘↩ or Analyze above" : "Fill in the fields above to start")
+                ContextPlaceholder(
+                    title: "No analysis yet",
+                    detail:
+                        "Reads the repository's recent commits for failures that keep coming back and drafts guidelines for your instruction file. You choose what to keep; this preview writes nothing.",
+                    action: state.workspace.trimmed.isEmpty ? "Choose repository" : nil,
+                    perform: { choosePath(into: $state.workspace) },
+                    footnote: state.workspace.trimmed.isEmpty
+                        ? "Or paste a path in the Workspace field above"
+                        : state.canRun ? "Press ⌘↩ or Analyze above" : "Fill in the fields above to start")
             case .loading:
                 ContextToolProgress(label: "Reading recent failures…", cancel: state.cancel)
             case .failed(let message):
-                ContextPlaceholder(title: "Couldn't analyze the repository", detail: message,
-                                   action: "Choose repository", perform: { choosePath(into: $state.workspace) })
+                ContextPlaceholder(
+                    title: "Couldn't analyze the repository", detail: message,
+                    action: "Choose repository", perform: { choosePath(into: $state.workspace) })
             case .loaded(let preview):
                 if preview.nothingToLearn {
-                    ContextResultMessage(message: "No recurring failure patterns", symbol: "checkmark", empty: true)
+                    ContextResultMessage(
+                        message:
+                            "Nothing new to add. Recent commits show no recurring failures, or \((state.previewed as NSString).lastPathComponent) already covers them.",
+                        symbol: "checkmark", empty: true)
                 } else {
                     rules(preview)
                 }
@@ -185,7 +210,11 @@ struct LearnView: View {
             }
         } footer: {
             Label("Same in Terminal", systemImage: "terminal").foregroundStyle(KedvioTheme.inkTertiary)
-            CommandChip(command: KedvioCLI.display(["learn", "--dry-run", "--target", ContextPath.footer(state.targetPath), "--commits", state.commits]))
+            CommandChip(
+                command: KedvioCLI.display([
+                    "learn", "--dry-run", "--target", ContextPath.footer(state.targetPath), "--commits", state.commits,
+                ]),
+                folder: state.workspace.trimmed.isEmpty ? nil : ContextPath.footer(state.workspace))
             Spacer()
             FooterNote("Analyze is a dry run · nothing is written")
         }
@@ -197,7 +226,9 @@ struct LearnView: View {
 
     private func rules(_ preview: LearnPreview) -> some View {
         let file = (state.previewed as NSString).lastPathComponent
-        return KedvioCard(preview.rules.count == 1 ? "1 guideline for \(file)" : "\(preview.rules.count) guidelines for \(file)", flush: true) {
+        return KedvioCard(
+            preview.rules.count == 1 ? "1 guideline for \(file)" : "\(preview.rules.count) guidelines for \(file)", flush: true
+        ) {
             Text("\(state.selected.count) of \(preview.rules.count) kept").monospacedDigit()
         } content: {
             VStack(spacing: 0) {
@@ -253,7 +284,8 @@ struct LearnView: View {
     }
 
     private func binding(_ id: String) -> Binding<Bool> {
-        Binding(get: { state.selected.contains(id) },
-                set: { keep in if keep { state.selected.insert(id) } else { state.selected.remove(id) } })
+        Binding(
+            get: { state.selected.contains(id) },
+            set: { keep in if keep { state.selected.insert(id) } else { state.selected.remove(id) } })
     }
 }

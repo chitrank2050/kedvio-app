@@ -99,18 +99,24 @@ struct Tool: Identifiable {
     var shortName: String { name.split(separator: " (").first.map(String.init) ?? name }
 
     static let examples = [
-        Tool(id: "context7", name: "Context7", purpose: "Library documentation",
-             states: [.codex: .missing, .claude: .configured, .openCode: .custom]),
-        Tool(id: "codebase-memory", name: "Codebase Memory", purpose: "Repository maps and symbol relationships",
-             states: [.codex: .configured, .claude: .missing, .openCode: .unknown]),
-        Tool(id: "markitdown", name: "MarkItDown", purpose: "Document conversion",
-             states: [.codex: .configured, .claude: .configured, .openCode: .missing]),
-        Tool(id: "ponytail", name: "Ponytail", purpose: "Agent guidance",
-             states: [.codex: .custom, .claude: .missing]),
-        Tool(id: "rtk", name: "RTK", purpose: "Compact terminal output",
-             states: [.codex: .configured, .claude: .drifted]),
-        Tool(id: "serena", name: "Serena", purpose: "Symbol navigation and editing",
-             states: [.codex: .missing, .claude: .recorded, .openCode: .missing])
+        Tool(
+            id: "context7", name: "Context7", purpose: "Library documentation",
+            states: [.codex: .missing, .claude: .configured, .openCode: .custom]),
+        Tool(
+            id: "codebase-memory", name: "Codebase Memory", purpose: "Repository maps and symbol relationships",
+            states: [.codex: .configured, .claude: .missing, .openCode: .unknown]),
+        Tool(
+            id: "markitdown", name: "MarkItDown", purpose: "Document conversion",
+            states: [.codex: .configured, .claude: .configured, .openCode: .missing]),
+        Tool(
+            id: "ponytail", name: "Ponytail", purpose: "Agent guidance",
+            states: [.codex: .custom, .claude: .missing]),
+        Tool(
+            id: "rtk", name: "RTK", purpose: "Compact terminal output",
+            states: [.codex: .configured, .claude: .drifted]),
+        Tool(
+            id: "serena", name: "Serena", purpose: "Symbol navigation and editing",
+            states: [.codex: .missing, .claude: .recorded, .openCode: .missing]),
     ]
 }
 

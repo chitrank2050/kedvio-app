@@ -64,12 +64,12 @@ An app you build yourself doesn't go online. The `kedvio` command does when it d
 
 ## Contributing
 
-Bug reports and pull requests are welcome. Run `sh scripts/test.sh` before you send one.
+Bug reports and pull requests are welcome. [Contributing](CONTRIBUTING.md) explains how to set up and what to check first.
 
 - [Architecture](docs/ARCHITECTURE.md): how the app and the command fit together
 - [Design](DESIGN.md): layout, type, color and accessibility
 
-To report a security problem, follow [Kedvio's security page](https://github.com/chitrank2050/kedvio/blob/main/SECURITY.md#vulnerability-reporting) instead of opening an issue.
+To report a security problem, follow the [security page](SECURITY.md) instead of opening an issue.
 
 ## License
 

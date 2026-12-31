@@ -3,7 +3,8 @@ import SwiftUI
 
 /// The one update worth showing. A new app brings its own CLI, so it goes first.
 enum UpdateOffer: Equatable {
-    case app(String), cli(String)
+    case app(String)
+    case cli(String)
 
     static func next(app: String?, cli: String?) -> UpdateOffer? {
         app.map(UpdateOffer.app) ?? cli.map(UpdateOffer.cli)
@@ -56,7 +57,9 @@ extension AppUpdater: SPUUpdaterDelegate {
 
     func updaterDidNotFindUpdate(_ updater: SPUUpdater) { newVersion = nil }
 
-    func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate updateItem: SUAppcastItem, state: SPUUserUpdateState) {
+    func updater(
+        _ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate updateItem: SUAppcastItem, state: SPUUserUpdateState
+    ) {
         if choice == .skip { newVersion = nil }
     }
 }

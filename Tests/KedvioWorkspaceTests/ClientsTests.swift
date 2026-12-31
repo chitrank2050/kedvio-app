@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 @Suite struct ClientBreakdownTests {
@@ -7,8 +8,9 @@ import Testing
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         let date = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: hour, minute: 30))!
-        return RecordedEvent(timestamp: date, client: "codex", source: "hook", tool: tool, inputBytes: 0,
-                             measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: 0)
+        return RecordedEvent(
+            timestamp: date, client: "codex", source: "hook", tool: tool, inputBytes: 0,
+            measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: 0)
     }
 
     @Test func countsEachLocalHourByClient() {
@@ -32,8 +34,9 @@ import Testing
 
 @Suite struct ClientTableTests {
     private func event(_ client: String, input: Int = 0, output: Int = 0) -> RecordedEvent {
-        RecordedEvent(timestamp: Date(timeIntervalSince1970: 1_800_000_000), client: client, source: "fold",
-                      tool: "fold", inputBytes: input, measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: output)
+        RecordedEvent(
+            timestamp: Date(timeIntervalSince1970: 1_800_000_000), client: client, source: "fold",
+            tool: "fold", inputBytes: input, measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: output)
     }
 
     @Test func sharesSumToOneHundred() {

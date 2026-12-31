@@ -5,8 +5,11 @@ destination="$HOME/Applications/Kedvio.app"
 workspace="$PWD/.build/Kedvio.app"
 mkdir -p "$HOME/Applications"
 stage=$(mktemp -d "$HOME/Applications/.kedvio-install.XXXXXX")
+installed=
+# Until the new app is in place and verified, the old one goes back.
 cleanup() {
-    if [ -d "$stage/previous.app" ] && [ ! -e "$destination" ]; then
+    if [ -z "$installed" ] && [ -d "$stage/previous.app" ]; then
+        if [ -e "$destination" ]; then mv "$destination" "$stage/failed.app" || return; fi
         mv "$stage/previous.app" "$destination" || return
     fi
     rm -rf "$stage"
@@ -21,6 +24,8 @@ for bundle in "$workspace" "$destination"; do
 done
 # A failing test stops here, before the installed app is touched.
 sh scripts/test.sh
+# A build for this Mac never updates itself, whatever a release left in the environment.
+unset KEDVIO_FEED_URL KEDVIO_UPDATE_KEY
 sh scripts/build-local.sh "$stage"
 # Quit only processes launched from these two bundles.
 for bundle in "$workspace" "$destination"; do
@@ -38,5 +43,6 @@ done
 if [ -d "$destination" ]; then mv "$destination" "$stage/previous.app"; fi
 mv "$stage/Kedvio.app" "$destination"
 codesign --verify --strict --deep "$destination"
+installed=1
 if [ -d "$workspace" ]; then rm -rf "$workspace"; fi
 open "$destination"

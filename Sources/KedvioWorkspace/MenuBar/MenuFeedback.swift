@@ -21,9 +21,13 @@ struct MenuFooterButtonStyle: ButtonStyle {
                 .foregroundStyle(!isEnabled ? KedvioTheme.inkFaint : pointer.inside ? KedvioTheme.ink : KedvioTheme.inkSecondary)
                 .padding(.horizontal, iconOnly ? 0 : KedvioTheme.Space.s)
                 .frame(minHeight: KedvioTheme.Metric.controlSmall)
-                .background(configuration.isPressed ? KedvioTheme.selected : pointer.inside ? KedvioTheme.glassFillHover : Color.clear,
-                            in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.chip, style: .continuous))
-                .scaleEffect(configuration.isPressed && !reduceMotion ? (iconOnly ? KedvioMotion.pressScaleIcon : KedvioMotion.pressScale) : 1)
+                .background(
+                    configuration.isPressed ? KedvioTheme.selected : pointer.inside ? KedvioTheme.glassFillHover : Color.clear,
+                    in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.chip, style: .continuous)
+                )
+                .scaleEffect(
+                    configuration.isPressed && !reduceMotion ? (iconOnly ? KedvioMotion.pressScaleIcon : KedvioMotion.pressScale) : 1
+                )
                 .animation(KedvioMotion.animation(.press, reduceMotion: reduceMotion), value: configuration.isPressed)
                 .contentShape(Rectangle())
                 .onHover { inside in withAnimation(KedvioMotion.animation(.hover, reduceMotion: reduceMotion)) { pointer.inside = inside } }

@@ -70,9 +70,11 @@ struct SetupFlowView: View {
     private var picker: some View {
         let chosen = change?.tools ?? []
         let available = catalogue.filter { SetupModel.installable($0, client: model.client, sample: state.sample) }
-        return SheetScaffold(title: "Add tools",
-                             subtitle: "Choose a client and the tools to set up. Kedvio shows the plan before it writes anything.",
-                             size: .medium) {
+        return SheetScaffold(
+            title: "Add tools",
+            subtitle: "Choose a client and the tools to set up. Kedvio shows the plan before it writes anything.",
+            size: .medium
+        ) {
             SheetSteps(steps: ["Choose", "Review", "Apply"], current: 0)
             VStack(alignment: .leading, spacing: KedvioTheme.Space.s) {
                 Eyebrow("Client")
@@ -99,12 +101,18 @@ struct SetupFlowView: View {
                 }
             }
             if let change {
-                CommandChip(command: "setup --client \(change.client.coreID) --tools \(change.tools.map(\.id).joined(separator: ","))")
+                CommandChip(
+                    command: KedvioCLI.display([
+                        "setup", "--client", change.client.coreID, "--tools", change.tools.map(\.id).joined(separator: ","),
+                    ]))
             } else {
-                Text(available.isEmpty ? "Every catalogue tool is already set up in \(model.client.rawValue), or needs its own review."
-                                       : "Tick at least one tool to review.")
-                    .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    available.isEmpty
+                        ? "Every catalogue tool is already set up in \(model.client.rawValue), or needs its own review."
+                        : "Tick at least one tool to review."
+                )
+                .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
+                .fixedSize(horizontal: false, vertical: true)
             }
         } footer: {
             Button("Cancel") { dismiss() }.buttonStyle(.kedvioSecondary).keyboardShortcut(.cancelAction)
@@ -158,7 +166,10 @@ private struct SetupRow<Content: View>: View {
             .onHover { pointer.inside = $0 }
             .onTapGesture { if enabled { toggle() } }
             .focusable(enabled, interactions: .activate)
-            .onKeyPress(.space) { if enabled { toggle() }; return .handled }
+            .onKeyPress(.space) {
+                if enabled { toggle() }
+                return .handled
+            }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { if enabled { toggle() } }

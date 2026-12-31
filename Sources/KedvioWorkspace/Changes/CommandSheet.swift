@@ -99,8 +99,9 @@ final class CommandRunState: ObservableObject {
         }
         let outcome: Result<String, Error>
         do {
-            let data = try await KedvioCLI.run(action.arguments, in: action.directory,
-                                               timeout: Self.timeout(for: action), executable: executable)
+            let data = try await KedvioCLI.run(
+                action.arguments, in: action.directory,
+                timeout: Self.timeout(for: action), executable: executable)
             outcome = .success(String(decoding: data, as: UTF8.self))
         } catch {
             outcome = .failure(error)
@@ -141,9 +142,12 @@ struct CommandSheet: View {
         SheetScaffold(title: current.title, subtitle: current.detail, size: size) {
             VStack(alignment: .leading, spacing: KedvioTheme.Space.s) {
                 CommandChip(command: KedvioCLI.display(current.arguments))
-                Text(current.readOnly ? "Read-only. Nothing is changed."
-                                      : "Changes your setup when you press \(current.confirmTitle).")
-                    .font(KedvioFont.footnote).foregroundStyle(KedvioTheme.inkTertiary)
+                Text(
+                    current.readOnly
+                        ? "Read-only. Nothing is changed."
+                        : "Changes your setup when you press \(current.confirmTitle)."
+                )
+                .font(KedvioFont.footnote).foregroundStyle(KedvioTheme.inkTertiary)
             }
             Group { phaseContent }
                 .kedvioAnimation(.disclosure, value: state.phase)
@@ -233,7 +237,10 @@ struct CommandSheet: View {
     }
 
     private var isFinished: Bool {
-        switch state.phase { case .done, .failed: true; default: false }
+        switch state.phase {
+        case .done, .failed: true
+        default: false
+        }
     }
 }
 
@@ -284,7 +291,9 @@ struct CommandOutput: View {
                             ScrollView { text }.keyboardScrolls()
                         }
                     }
-                    .background(KedvioTheme.surfaceSunken, in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous))
+                    .background(
+                        KedvioTheme.surfaceSunken, in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous)
+                    )
                     .overlay {
                         RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous)
                             .strokeBorder(ControlEdge(quiet: KedvioTheme.hairline))

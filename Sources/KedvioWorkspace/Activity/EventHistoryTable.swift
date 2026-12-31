@@ -19,7 +19,8 @@ struct EventHistoryTable: View {
         self.grouped = grouped
         self.kind = kind
         // Wide enough for the longest status on screen: "Failed open" and "No savings" need 96, "Saved" 60.
-        statusColumn = TableColumnWidth(min: rows.contains { $0.failedOpen == true || ($0.savedTokens ?? 0) <= 0 && ($0.reduction ?? 0) >= 0 } ? 96 : 60)
+        statusColumn = TableColumnWidth(
+            min: rows.contains { $0.failedOpen == true || ($0.savedTokens ?? 0) <= 0 && ($0.reduction ?? 0) >= 0 } ? 96 : 60)
     }
 
     @StateObject private var inspection = EventInspection()
@@ -112,10 +113,14 @@ struct EventHistoryTable: View {
                                 // One view per event: a second, conditional one makes the lazy list
                                 // build every row to count them.
                                 VStack(spacing: 0) {
-                                    TableRow { inspection.event = event } content: { eventRow(event) }
-                                        .focused($focusedEvent, equals: event.id)
-                                        .accessibilityLabel(rowLabel(event))
-                                        .accessibilityHint("Shows event details")
+                                    TableRow {
+                                        inspection.event = event
+                                    } content: {
+                                        eventRow(event)
+                                    }
+                                    .focused($focusedEvent, equals: event.id)
+                                    .accessibilityLabel(rowLabel(event))
+                                    .accessibilityHint("Shows event details")
                                     if event.id != section.events.last?.id {
                                         Rectangle().fill(KedvioTheme.hairline).frame(height: 1)
                                             .accessibilityHidden(true)
@@ -192,11 +197,18 @@ struct EventHistoryTable: View {
         let hooks = events.filter(\.isHook).count
         let calls = events.filter(\.isToolCall).count
         let folds = events.count - commands - hooks - calls
-        let title = Calendar.current.isDateInToday(day) ? "Today" : Calendar.current.isDateInYesterday(day) ? "Yesterday"
-            : day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+        let title =
+            Calendar.current.isDateInToday(day)
+            ? "Today"
+            : Calendar.current.isDateInYesterday(day)
+                ? "Yesterday"
+                : day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
         var facts = ["\(events.count.usFormatted()) \(events.count == 1 ? "event" : "events")"]
-        let kinds = [(folds, "fold", "folds"), (commands, "RTK command", "RTK commands"), (hooks, "rewrite", "rewrites"), (calls, "tool call", "tool calls")]
-            .filter { $0.0 > 0 }
+        let kinds = [
+            (folds, "fold", "folds"), (commands, "RTK command", "RTK commands"), (hooks, "rewrite", "rewrites"),
+            (calls, "tool call", "tool calls"),
+        ]
+        .filter { $0.0 > 0 }
         if kinds.count > 1 || (kinds.count == 1 && kinds[0].1 != "fold") {
             facts = kinds.map { "\($0.0.usFormatted()) \($0.0 == 1 ? $0.1 : $0.2)" }
         }
@@ -210,14 +222,16 @@ struct EventHistoryTable: View {
                 let lead = [time, client, name] + (showsKind ? [kindColumn] : [])
                 label.frame(width: lead.reduce(0) { $0 + width($1) } + spacing * CGFloat(lead.count - 1), alignment: .leading)
                 if showsHooks {
-                    let before = events.map(\.inputBytes).reduce(0, +), after = events.map(\.outputBytes).reduce(0, +)
+                    let before = events.map(\.inputBytes).reduce(0, +)
+                    let after = events.map(\.outputBytes).reduce(0, +)
                     Text(Self.byteCount(before)).cell(figure, width(figure))
                     Text(Self.byteCount(after)).cell(figure, width(figure))
                     Text("+" + Self.byteCount(max(0, after - before))).foregroundStyle(KedvioTheme.inkTertiary).cell(figure, width(figure))
                 } else {
                     let counts = events.filter { !$0.rtkExcluded }.compactMap(\.tokenCounts)
                     let estimated = counts.contains(where: \.estimated)
-                    let input = counts.map(\.input).reduce(0, +), output = counts.map(\.output).reduce(0, +)
+                    let input = counts.map(\.input).reduce(0, +)
+                    let output = counts.map(\.output).reduce(0, +)
                     Text(counts.isEmpty ? "–" : RecordedEvent.tokens(input, estimated)).cell(figure, width(figure))
                     Text(counts.isEmpty ? "–" : RecordedEvent.tokens(output, estimated)).cell(figure, width(figure))
                     Text(input > 0 ? "\(Int((Double(input - output) / Double(input) * 100).rounded()))%" : "")
@@ -274,10 +288,13 @@ struct EventHistoryTable: View {
                         .cell(name, width(name))
                     Text(Self.byteCount(event.inputBytes)).lineLimit(1).cell(figure, width(figure))
                     Text(Self.byteCount(event.outputBytes)).lineLimit(1).cell(figure, width(figure))
-                    Text(event.outputBytes >= event.inputBytes ? "+" + Self.byteCount(event.outputBytes - event.inputBytes)
-                         : "−" + Self.byteCount(event.inputBytes - event.outputBytes))
-                        .foregroundStyle(KedvioTheme.inkTertiary).lineLimit(1)
-                        .cell(figure, width(figure))
+                    Text(
+                        event.outputBytes >= event.inputBytes
+                            ? "+" + Self.byteCount(event.outputBytes - event.inputBytes)
+                            : "−" + Self.byteCount(event.inputBytes - event.outputBytes)
+                    )
+                    .foregroundStyle(KedvioTheme.inkTertiary).lineLimit(1)
+                    .cell(figure, width(figure))
                     KindBadge(event: event, showsException: false, asRoute: true).cell(routedColumn, width(routedColumn))
                 } else {
                     toolCell(event).cell(name, width(name))
@@ -301,8 +318,10 @@ struct EventHistoryTable: View {
                     Text(showsHooks ? (event.categoryLabel ?? "Shell command") : event.displayName)
                         .fontWeight(.medium).foregroundStyle(KedvioTheme.ink)
                         .lineLimit(1).truncationMode(.middle)
-                    Text("\(event.clientName) · \(event.timestamp.formatted(.dateTime.hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits)))")
-                        .font(KedvioFont.footnote).foregroundStyle(KedvioTheme.inkTertiary).lineLimit(1)
+                    Text(
+                        "\(event.clientName) · \(event.timestamp.formatted(.dateTime.hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits)))"
+                    )
+                    .font(KedvioFont.footnote).foregroundStyle(KedvioTheme.inkTertiary).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if showsSizes { savedCell(event).frame(width: 72, alignment: .trailing) }
@@ -331,7 +350,10 @@ struct EventHistoryTable: View {
             Text(event.clientName).foregroundStyle(unknown ? KedvioTheme.inkTertiary : KedvioTheme.ink)
                 .lineLimit(1).truncationMode(.tail)
         }
-        .help(unknown ? "Client unknown. RTK's history doesn't say which app ran this, and no Claude Code rewrite lines up with it. Usually Codex running an approved command outside its sandbox, or rtk run from a terminal." : event.clientName)
+        .help(
+            unknown
+                ? "Client unknown. RTK's history doesn't say which app ran this, and no Claude Code rewrite lines up with it. Usually Codex running an approved command outside its sandbox, or rtk run from a terminal."
+                : event.clientName)
     }
 
     /// The tool or command, with its category after it in grey when it adds something.
@@ -341,7 +363,8 @@ struct EventHistoryTable: View {
             Text(event.displayName).foregroundStyle(KedvioTheme.ink)
                 .lineLimit(1).truncationMode(.middle).layoutPriority(1)
             if let category = event.categoryLabel,
-               event.isRTKCommand && !(event.commandLabel ?? "").hasPrefix(category) {
+                event.isRTKCommand && !(event.commandLabel ?? "").hasPrefix(category)
+            {
                 Text(category).foregroundStyle(KedvioTheme.inkTertiary).lineLimit(1)
             }
         }
@@ -360,7 +383,9 @@ struct EventHistoryTable: View {
     /// "350 ms", "9.3 s", "2m 38s".
     static func duration(_ ms: Int) -> String {
         if ms < 1000 { return "\(ms) ms" }
-        if ms < 60_000 { return (Double(ms) / 1000).formatted(.number.precision(.fractionLength(ms < 10_000 ? 1 : 0)).locale(KedvioFormat.us)) + " s" }
+        if ms < 60_000 {
+            return (Double(ms) / 1000).formatted(.number.precision(.fractionLength(ms < 10_000 ? 1 : 0)).locale(KedvioFormat.us)) + " s"
+        }
         let seconds = ms / 1000
         return "\(seconds / 60)m \(seconds % 60)s"
     }
@@ -426,8 +451,11 @@ struct ReductionCell: View {
                     .frame(minWidth: 36, alignment: .trailing)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(reduction <= -1 ? "Grew \(label(reduction).dropLast()) times"
-                                : (reduction < 0 ? "Grew " : "Reduced ") + abs(reduction).formatted(.percent.precision(.fractionLength(0)).locale(KedvioFormat.us)))
+            .accessibilityLabel(
+                reduction <= -1
+                    ? "Grew \(label(reduction).dropLast()) times"
+                    : (reduction < 0 ? "Grew " : "Reduced ")
+                        + abs(reduction).formatted(.percent.precision(.fractionLength(0)).locale(KedvioFormat.us)))
         } else {
             // Nothing to compare (no input): a placeholder keeps the column's width in the row.
             Text("–").foregroundStyle(KedvioTheme.inkFaint)
@@ -463,7 +491,9 @@ struct KindBadge: View {
     }
 
     private var kind: String {
-        asRoute ? "RTK" : event.isHook || event.source == "rtk" ? "Rewrite" : event.isRTKCommand ? "RTK" : event.isToolCall ? "Tool call" : "Fold"
+        asRoute
+            ? "RTK"
+            : event.isHook || event.source == "rtk" ? "Rewrite" : event.isRTKCommand ? "RTK" : event.isToolCall ? "Tool call" : "Fold"
     }
 
     /// The kind's own hue: savings in the signal green, RTK's commands in the input blue, tool
@@ -489,8 +519,10 @@ struct KindBadge: View {
         .lineLimit(1)
         .padding(.horizontal, 6)
         .frame(height: 18)
-        .background((tint ?? KedvioTheme.inkTertiary).opacity(tint == nil ? 0.08 : 0.12),
-                    in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .background(
+            (tint ?? KedvioTheme.inkTertiary).opacity(tint == nil ? 0.08 : 0.12),
+            in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+        )
         .overlay {
             RoundedRectangle(cornerRadius: 4, style: .continuous)
                 .strokeBorder((tint ?? KedvioTheme.inkTertiary).opacity(tint == nil ? 0.25 : 0.35))
@@ -581,7 +613,6 @@ private final class EventInspection: ObservableObject {
     @Published var event: RecordedEvent?
 }
 
-
 private struct EventRecordDetails: View {
     let event: RecordedEvent
     @Environment(\.dismiss) private var dismiss
@@ -593,10 +624,14 @@ private struct EventRecordDetails: View {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: event.symbol)
                     .font(KedvioFont.glyphLarge)
-                    .foregroundStyle(event.isRTKCommand || event.isHook ? KedvioTheme.dataInput
-                                     : event.isToolCall ? KedvioTheme.accent : KedvioTheme.signal)
+                    .foregroundStyle(
+                        event.isRTKCommand || event.isHook
+                            ? KedvioTheme.dataInput
+                            : event.isToolCall ? KedvioTheme.accent : KedvioTheme.signal
+                    )
                     .frame(width: 36, height: 36)
-                    .background(KedvioTheme.surfaceSunken, in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous))
+                    .background(
+                        KedvioTheme.surfaceSunken, in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(event.displayName).font(KedvioFont.sheetTitle).textSelection(.enabled).accessibilityAddTraits(.isHeader)
                     Text("\(event.clientName) · \(event.timestamp.formatted(date: .abbreviated, time: .standard))")
@@ -646,7 +681,8 @@ private struct EventRecordDetails: View {
             return "From RTK's own command history, read-only. Token figures are RTK's estimates; arguments and paths are never read."
         }
         if event.isToolCall {
-            return "Recorded by Kedvio's hook in the client after the call finished: the server, the tool, the size of the text the response added, the duration and whether it failed. Arguments and response content are never stored."
+            return
+                "Recorded by Kedvio's hook in the client after the call finished: the server, the tool, the size of the text the response added, the duration and whether it failed. Arguments and response content are never stored."
         }
         return event.isHook
             ? "RTK hook runs route a shell command through RTK; the sizes are the command's text. RTK records its savings in its own history, listed under RTK commands. Read from Kedvio's local metrics ledger; no command text is kept."
@@ -673,15 +709,19 @@ private struct EventRecordDetails: View {
     }
 
     @ViewBuilder private var ledgerDetails: some View {
-                detail("Kind", event.isHook ? "Command rewrite by RTK" : "Output fold")
-                detail("Source", Self.sourceName(event.source))
-                if let category = event.categoryLabel { detail("Category", category) }
-                detail(event.isHook ? "Command" : "Input", (event.isHook ? "" : "~\(Self.tokens((event.inputBytes / 4))) · ") + byteDetail(event.inputBytes))
-                detail(event.isHook ? "Rewritten" : "Output", (event.isHook ? "" : "~\(Self.tokens((event.outputBytes / 4))) · ") + byteDetail(event.outputBytes))
-                if let saved = event.savedTokens { detail("Saved", "~\(Self.tokens(saved)) (bytes ÷ 4)", tint: KedvioTheme.signal) }
-                if let tokens = event.measuredInputTokens { detail("Measured input", Self.tokens(tokens)) }
-                if let tokens = event.measuredOutputTokens { detail("Measured output", Self.tokens(tokens)) }
-                if event.failedOpen == true { detail("Fail-open", "Original output passed through unchanged") }
+        detail("Kind", event.isHook ? "Command rewrite by RTK" : "Output fold")
+        detail("Source", Self.sourceName(event.source))
+        if let category = event.categoryLabel { detail("Category", category) }
+        detail(
+            event.isHook ? "Command" : "Input",
+            (event.isHook ? "" : "~\(Self.tokens((event.inputBytes / 4))) · ") + byteDetail(event.inputBytes))
+        detail(
+            event.isHook ? "Rewritten" : "Output",
+            (event.isHook ? "" : "~\(Self.tokens((event.outputBytes / 4))) · ") + byteDetail(event.outputBytes))
+        if let saved = event.savedTokens { detail("Saved", "~\(Self.tokens(saved)) (bytes ÷ 4)", tint: KedvioTheme.signal) }
+        if let tokens = event.measuredInputTokens { detail("Measured input", Self.tokens(tokens)) }
+        if let tokens = event.measuredOutputTokens { detail("Measured output", Self.tokens(tokens)) }
+        if event.failedOpen == true { detail("Fail-open", "Original output passed through unchanged") }
     }
 
     static func tokens(_ n: Int) -> String { "\(n.usFormatted()) \(n == 1 ? "token" : "tokens")" }

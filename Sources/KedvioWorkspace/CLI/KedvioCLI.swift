@@ -61,13 +61,16 @@ enum KedvioCLI {
 
     static let defaultLimit = 4 * 1_048_576
 
-    static func run(_ arguments: [String], in directory: String? = nil, timeout: Timeout, executable: URL? = nil,
-                    acceptFailureOutput: Bool = false, limit: Int = defaultLimit) async throws -> Data {
+    static func run(
+        _ arguments: [String], in directory: String? = nil, timeout: Timeout, executable: URL? = nil,
+        acceptFailureOutput: Bool = false, limit: Int = defaultLimit
+    ) async throws -> Data {
         try Task.checkCancellation()
         let executable = try executable ?? CoreCatalogue.resolveExecutable()
-        let runner = ProcessRunner(executable: executable, arguments: arguments,
-                                   directory: directory.map { URL(fileURLWithPath: $0) },
-                                   timeout: timeout.seconds, limit: limit)
+        let runner = ProcessRunner(
+            executable: executable, arguments: arguments,
+            directory: directory.map { URL(fileURLWithPath: $0) },
+            timeout: timeout.seconds, limit: limit)
         let result: ProcessRunner.Result
         do {
             result = try await withTaskCancellationHandler {
@@ -81,30 +84,39 @@ enum KedvioCLI {
         if result.cancelled || Task.isCancelled { throw CancellationError() }
         let command = CoreCatalogue.label(arguments)
         if result.overflow {
-            throw CLIError(.tooLarge, message: "`\(command)` returned more than \(ProcessRunner.size(limit)) of output; save it to a file instead.")
+            throw CLIError(
+                .tooLarge, message: "`\(command)` returned more than \(ProcessRunner.size(limit)) of output; save it to a file instead.")
         }
         if result.timedOut {
-            throw CLIError(.timedOut(seconds: Int(timeout.seconds)),
-                           message: "`\(command)` stopped after \(Int(timeout.seconds)) s.")
+            throw CLIError(
+                .timedOut(seconds: Int(timeout.seconds)),
+                message: "`\(command)` stopped after \(Int(timeout.seconds)) s.")
         }
         if let signal = result.signal {
             throw CLIError(.signal(signal), message: "`\(command)` stopped (signal \(signal)).")
         }
         guard result.status == 0 || (acceptFailureOutput && !result.output.isEmpty) else {
-            throw CLIError(.failed(status: result.status),
-                           message: CoreCatalogue.sentence(result.errorSummary) ?? "`\(command)` exited with status \(result.status).")
+            throw CLIError(
+                .failed(status: result.status),
+                message: CoreCatalogue.sentence(result.errorSummary) ?? "`\(command)` exited with status \(result.status).")
         }
         return result.output
     }
 
-    static func text(_ arguments: [String], in directory: String? = nil, timeout: Timeout,
-                     executable: URL? = nil) async throws -> String {
-        String(decoding: try await run(arguments, in: directory, timeout: timeout, executable: executable,
-                                       acceptFailureOutput: true), as: UTF8.self)
+    static func text(
+        _ arguments: [String], in directory: String? = nil, timeout: Timeout,
+        executable: URL? = nil
+    ) async throws -> String {
+        String(
+            decoding: try await run(
+                arguments, in: directory, timeout: timeout, executable: executable,
+                acceptFailureOutput: true), as: UTF8.self)
     }
 
-    static func decode<T: Decodable>(_ type: T.Type, _ arguments: [String], in directory: String? = nil,
-                                     timeout: Timeout, executable: URL? = nil) async throws -> T {
+    static func decode<T: Decodable>(
+        _ type: T.Type, _ arguments: [String], in directory: String? = nil,
+        timeout: Timeout, executable: URL? = nil
+    ) async throws -> T {
         let data = try await run(arguments, in: directory, timeout: timeout, executable: executable)
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
@@ -118,7 +130,8 @@ enum KedvioCLI {
     /// The shell form of a command, for command chips and the pasteboard. A shell reads bytes, so
     /// both steps do too: as characters, a combining mark in a file name hides the quote before it.
     static func display(_ arguments: [String]) -> String {
-        arguments.map { needsQuotes($0) ? "'" + $0.replacingOccurrences(of: "'", with: "'\\''", options: .literal) + "'" : $0 }.joined(separator: " ")
+        arguments.map { needsQuotes($0) ? "'" + $0.replacingOccurrences(of: "'", with: "'\\''", options: .literal) + "'" : $0 }.joined(
+            separator: " ")
     }
 
     private static let plainBytes = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_./,:=@%+~".utf8)
@@ -190,6 +203,8 @@ final class ProcessRunner: @unchecked Sendable {
     private var stopping = false
     private var timedOut = false
     private var cancelled = false
+    /// The run is over, so a reader whose pipe is still held open stops waiting.
+    private var abandoned = false
 
     init(executable: URL, arguments: [String], directory: URL? = nil, timeout: TimeInterval, limit: Int) {
         self.executable = executable
@@ -213,7 +228,10 @@ final class ProcessRunner: @unchecked Sendable {
     private func stop(_ reason: StopReason) {
         lock.lock()
         if reason == .cancel { cancelled = true }
-        guard let process, process.isRunning, !stopping else { lock.unlock(); return }
+        guard let process, process.isRunning, !stopping else {
+            lock.unlock()
+            return
+        }
         stopping = true
         if reason == .timeout { timedOut = true }
         let pid = process.processIdentifier
@@ -239,11 +257,16 @@ final class ProcessRunner: @unchecked Sendable {
         process.terminationHandler = { _ in exited.signal() }
 
         lock.lock()
-        if cancelled { lock.unlock(); return Result(cancelled: true) }
+        if cancelled {
+            lock.unlock()
+            return Result(cancelled: true)
+        }
         self.process = process
         lock.unlock()
 
         do { try process.run() } catch { throw LaunchFailure.couldNotStart }
+        // A cancel that came while the process was starting found nothing to stop.
+        if lock.withLock({ cancelled }) { stop(.cancel) }
 
         let buffer = Buffer(limit: limit)
         let errorBuffer = Buffer(limit: 16_384, truncate: true)
@@ -251,20 +274,17 @@ final class ProcessRunner: @unchecked Sendable {
         // Readers block on their pipes, so each gets its own thread: on the shared pool they can
         // sit unscheduled behind other blocked work and miss the drain window below.
         drained.enter()
-        Thread.detachNewThread { [weak self] in
-            while let chunk = try? output.fileHandleForReading.read(upToCount: 65_536), !chunk.isEmpty {
-                if !buffer.append(chunk) {
-                    self?.stop(.overflow)
-                    break
-                }
+        Thread.detachNewThread { [self] in
+            drain(output) { chunk in
+                if buffer.append(chunk) { return true }
+                stop(.overflow)
+                return false
             }
             drained.leave()
         }
         drained.enter()
-        Thread.detachNewThread {
-            while let chunk = try? errors.fileHandleForReading.read(upToCount: 8192), !chunk.isEmpty {
-                _ = errorBuffer.append(chunk)
-            }
+        Thread.detachNewThread { [self] in
+            drain(errors) { errorBuffer.append($0) }
             drained.leave()
         }
 
@@ -277,6 +297,7 @@ final class ProcessRunner: @unchecked Sendable {
 
         lock.lock()
         defer { lock.unlock() }
+        abandoned = true
         var result = Result()
         result.output = buffer.data
         result.overflow = buffer.overflowed
@@ -288,6 +309,22 @@ final class ProcessRunner: @unchecked Sendable {
             result.signal = process.terminationStatus
         }
         return result
+    }
+
+    /// Reads `pipe` until it ends, `keep` has had enough, or the run is over. A plain read would wait
+    /// for as long as a daemon holds the other end.
+    private func drain(_ pipe: Pipe, keep: (Data) -> Bool) {
+        let descriptor = pipe.fileHandleForReading.fileDescriptor
+        var bytes = [UInt8](repeating: 0, count: 65_536)
+        while !lock.withLock({ abandoned }) {
+            var wait = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
+            let ready = poll(&wait, 1, 250)
+            if ready == 0 || (ready < 0 && errno == EINTR) { continue }
+            guard ready > 0 else { return }
+            let count = read(descriptor, &bytes, bytes.count)
+            if count < 0 && errno == EINTR { continue }
+            guard count > 0, keep(Data(bytes[..<count])) else { return }
+        }
     }
 
     /// Bytes collected on a reader thread.
@@ -305,9 +342,13 @@ final class ProcessRunner: @unchecked Sendable {
 
         /// False once the limit is passed (and the caller should stop the process).
         func append(_ chunk: Data) -> Bool {
-            lock.lock(); defer { lock.unlock() }
+            lock.lock()
+            defer { lock.unlock() }
             if storage.count + chunk.count > limit {
-                if truncate { storage.append(chunk.prefix(limit - storage.count)); return true }
+                if truncate {
+                    storage.append(chunk.prefix(limit - storage.count))
+                    return true
+                }
                 over = true
                 return false
             }
@@ -315,8 +356,16 @@ final class ProcessRunner: @unchecked Sendable {
             return true
         }
 
-        var data: Data { lock.lock(); defer { lock.unlock() }; return storage }
-        var overflowed: Bool { lock.lock(); defer { lock.unlock() }; return over }
+        var data: Data {
+            lock.lock()
+            defer { lock.unlock() }
+            return storage
+        }
+        var overflowed: Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            return over
+        }
 
         /// The line that says what went wrong: the first `error…` line (clap ends with usage and a
         /// hint to try --help), else the last line.
@@ -330,7 +379,9 @@ final class ProcessRunner: @unchecked Sendable {
 
 /// Shared load state for a page backed by one CLI call.
 enum LoadState<Value> {
-    case idle, loading, loaded(Value), failed(String)
+    case idle, loading
+    case loaded(Value)
+    case failed(String)
 
     var value: Value? { if case .loaded(let v) = self { v } else { nil } }
     var isLoading: Bool { if case .loading = self { true } else { false } }

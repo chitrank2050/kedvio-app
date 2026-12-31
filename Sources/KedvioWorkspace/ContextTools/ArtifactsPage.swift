@@ -57,8 +57,9 @@ struct Artifact: Decodable, Identifiable, Equatable {
         client = try container.decode(String.self, forKey: .client)
         let stamp = try container.decode(String.self, forKey: .createdAt)
         guard let date = Artifacts.date(stamp) else {
-            throw DecodingError.dataCorruptedError(forKey: .createdAt, in: container,
-                                                   debugDescription: "Not an ISO 8601 time: \(stamp)")
+            throw DecodingError.dataCorruptedError(
+                forKey: .createdAt, in: container,
+                debugDescription: "Not an ISO 8601 time: \(stamp)")
         }
         createdAt = date
     }
@@ -125,8 +126,9 @@ enum Artifacts {
 
     /// A header click: the same column flips its direction, another column starts descending.
     static func toggled(_ sort: ArtifactSort, _ column: ArtifactSort.Column) -> ArtifactSort {
-        sort.column == column ? ArtifactSort(column: column, descending: !sort.descending)
-                              : ArtifactSort(column: column, descending: true)
+        sort.column == column
+            ? ArtifactSort(column: column, descending: !sort.descending)
+            : ArtifactSort(column: column, descending: true)
     }
 
     /// An id shortened in the middle: `head` leading and `tail` trailing characters around an
@@ -180,7 +182,7 @@ enum Artifacts {
     /// The prune form's text fields as a reviewed change; nil while either is not a whole number in range.
     static func pruneRequest(days: String, maxMb: String) -> PruneChange? {
         guard let days = Int(days.trimmingCharacters(in: .whitespaces)), (1...3_650).contains(days),
-              let maxMb = Int(maxMb.trimmingCharacters(in: .whitespaces)), (1...1_000_000).contains(maxMb)
+            let maxMb = Int(maxMb.trimmingCharacters(in: .whitespaces)), (1...1_000_000).contains(maxMb)
         else { return nil }
         return PruneChange(days: days, maxMb: maxMb)
     }
@@ -208,7 +210,9 @@ enum ArtifactsSheet: Identifiable {
 }
 
 enum ExpandPhase: Equatable {
-    case loading, loaded(String), failed(String)
+    case loading
+    case loaded(String)
+    case failed(String)
 }
 
 @MainActor
@@ -287,11 +291,14 @@ struct ArtifactsView: View {
     var open: (WorkspaceSection) -> Void = { _ in }
 
     var body: some View {
-        KedvioPage(title: "Stored artifacts", subtitle: "Original tool outputs, kept so a fold can be expanded.",
-                   inlineAction: AnyView(HStack(spacing: 10) {
-                       RefreshButton(busy: state.load.isLoading) { Task { await state.refresh() } }
-                       revealAction
-                   }), refresh: { await state.refresh() }) {
+        KedvioPage(
+            title: "Stored artifacts", subtitle: "Original tool outputs, kept so a fold can be expanded.",
+            inlineAction: AnyView(
+                HStack(spacing: 10) {
+                    RefreshButton(busy: state.load.isLoading) { Task { await state.refresh() } }
+                    revealAction
+                }), refresh: { await state.refresh() }
+        ) {
             EmptyView()
         } content: {
             content
@@ -337,10 +344,12 @@ struct ArtifactsView: View {
                 InlineError(message) { Task { await state.refresh() } }
             }
             if snapshot.items.isEmpty && figures.artifactCount == 0 {
-                ContextPlaceholder(title: "No stored originals yet",
-                                   detail: "When the optimizer folds a long tool output, the original is kept here so you or an agent can expand it. Originals stay on this Mac.",
-                                   action: "Open Optimizer", perform: { open(.optimizer) },
-                                   footnote: "Output folding is turned on per client there")
+                ContextPlaceholder(
+                    title: "No stored originals yet",
+                    detail:
+                        "When the optimizer folds a long tool output, the original is kept here so you or an agent can expand it. Originals stay on this Mac.",
+                    action: "Open Optimizer", perform: { open(.optimizer) },
+                    footnote: "Output folding is turned on per client there")
             } else {
                 storage(snapshot.items, figures: figures)
                 if snapshot.items.isEmpty {
@@ -367,7 +376,9 @@ struct ArtifactsView: View {
     private func storage(_ items: [Artifact], figures: StorageSummary.Figures) -> some View {
         let cap = Double(max(figures.megabytes, 1)) * 1_048_576
         let oldest = items.map(\.createdAt).min()
-        var detail = (figures.limitsDamaged ? "" : "of \(figures.megabytes) MB · ") + "\(figures.artifactCount.usFormatted()) \(figures.artifactCount == 1 ? "original" : "originals")"
+        var detail =
+            (figures.limitsDamaged ? "" : "of \(figures.megabytes) MB · ")
+            + "\(figures.artifactCount.usFormatted()) \(figures.artifactCount == 1 ? "original" : "originals")"
         if let oldest { detail += " · oldest " + Artifacts.age(oldest, now: Date()) }
         if figures.automaticCleanup == true { detail += " · deleted after \(figures.days) \(figures.days == 1 ? "day" : "days")" }
         if figures.limitsDamaged { detail += " · limits can't be read, set them again in Settings" }
@@ -448,7 +459,6 @@ private struct ArtifactID: View {
     }
 }
 
-
 enum ArtifactFiles {
     static func url(_ id: String, root: String) -> URL {
         URL(fileURLWithPath: root).appendingPathComponent("artifacts").appendingPathComponent(id + ".log")
@@ -509,8 +519,8 @@ private struct ExpandSheet: View {
                 InlineError(message) { Task { await state.expand(artifact) } }
             }
         } footer: {
-            CommandChip(command: "expand \(Artifacts.displayID(artifact.id, head: 8, tail: 8))")
-                .help("Copy kedvio expand \(artifact.id)")
+            // The chip shortens the ID on screen; what it copies is whole.
+            CommandChip(command: KedvioCLI.display(["expand", artifact.id])).frame(maxWidth: 260, alignment: .leading)
             Spacer(minLength: KedvioTheme.Space.m)
             if let root {
                 Button("Show in Finder") { ArtifactFiles.reveal(artifact.id, root: root) }.buttonStyle(.kedvioGhost)
@@ -523,8 +533,8 @@ private struct ExpandSheet: View {
     }
 }
 
-private extension ExpandPhase {
-    var isLoaded: Bool { if case .loaded = self { true } else { false } }
+extension ExpandPhase {
+    fileprivate var isLoaded: Bool { if case .loaded = self { true } else { false } }
 }
 
 /// The sunken ground for command output.
@@ -567,13 +577,16 @@ private struct PruneSheet: View {
 
     var body: some View {
         if let review = form.review {
-            ChangeReview(change: .prune(review), sample: false, width: KedvioTheme.Metric.Sheet.medium.rawValue,
-                         editLimits: { form.review = nil }, refresh: refresh)
+            ChangeReview(
+                change: .prune(review), sample: false, width: KedvioTheme.Metric.Sheet.medium.rawValue,
+                editLimits: { form.review = nil }, refresh: refresh)
         } else {
             let request = Artifacts.pruneRequest(days: form.days, maxMb: form.maxMb)
-            SheetScaffold(title: "Prune stored artifacts",
-                          subtitle: "Move older outputs into a recovery backup, then the oldest until within the size limit.",
-                          reviewViewport: true, reviewStep: 0, stepTitles: PruneSheetSteps.titles) {
+            SheetScaffold(
+                title: "Prune stored artifacts",
+                subtitle: "Move older outputs into a recovery backup, then the oldest until within the size limit.",
+                reviewViewport: true, reviewStep: 0, stepTitles: PruneSheetSteps.titles
+            ) {
                 HStack(alignment: .top, spacing: KedvioTheme.Space.l) {
                     LabeledField(label: "Older than (days)", text: $form.days, prompt: "7")
                     LabeledField(label: "Keep at most (MB)", text: $form.maxMb, prompt: "50")

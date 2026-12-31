@@ -33,7 +33,8 @@ struct ChartWindowObserver: NSViewRepresentable {
             center.removeObserver(self)
             visible = false
             guard let window else { return }
-            center.addObserver(self, selector: #selector(checkVisibility), name: NSWindow.didChangeOcclusionStateNotification, object: window)
+            center.addObserver(
+                self, selector: #selector(checkVisibility), name: NSWindow.didChangeOcclusionStateNotification, object: window)
             checkVisibility()
         }
 

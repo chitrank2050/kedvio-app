@@ -6,12 +6,14 @@ import Foundation
 /// keeping a copy of it.
 enum CLIInstaller {
     enum Failure: LocalizedError {
-        case notBundled, exists(String), copy(String)
+        case notBundled, exists(String), notKedvio(String), changed(String), copy(String)
 
         var errorDescription: String? {
             switch self {
             case .notBundled: "This build of Kedvio doesn't include the CLI. Follow the steps at github.com/chitrank2050/kedvio instead."
             case .exists(let path): "\(Home.abbreviate(path)) already exists, so Kedvio left it alone."
+            case .notKedvio(let path): "\(Home.abbreviate(path)) isn't the Kedvio CLI, so Kedvio left it alone."
+            case .changed(let path): "\(Home.abbreviate(path)) changed while Kedvio was updating it, so Kedvio left it alone. Try again."
             case .copy(let reason): "Couldn't copy the CLI: \(reason)"
             }
         }
@@ -23,17 +25,14 @@ enum CLIInstaller {
     /// The copy inside the app bundle, when this build has one.
     nonisolated static var bundled: URL? {
         guard let url = Bundle.main.url(forResource: "kedvio", withExtension: nil),
-              FileManager.default.isExecutableFile(atPath: url.path) else { return nil }
+            FileManager.default.isExecutableFile(atPath: url.path)
+        else { return nil }
         return url
     }
 
     /// The bundled CLI's version, recorded when the app was built ("0.4.13").
     nonisolated static var bundledVersion: String? {
         Bundle.main.object(forInfoDictionaryKey: "KedvioBundledCLI") as? String
-    }
-
-    nonisolated static var bundledSize: Int? {
-        bundled.flatMap { try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize }
     }
 
     /// Copies the bundled CLI into place: into a temporary file beside the destination first,
@@ -52,14 +51,10 @@ enum CLIInstaller {
             let folder = target.deletingLastPathComponent()
             try files.createDirectory(at: folder, withIntermediateDirectories: true)
             let staging = folder.appendingPathComponent(".kedvio-install-\(UUID().uuidString)")
+            defer { try? files.removeItem(at: staging) }
             try files.copyItem(at: source, to: staging)
             try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: staging.path)
-            do {
-                try files.moveItem(at: staging, to: target)
-            } catch {
-                try? files.removeItem(at: staging)
-                throw error
-            }
+            try files.moveItem(at: staging, to: target)
         } catch let failure as Failure {
             throw failure
         } catch {
@@ -81,22 +76,41 @@ enum CLIInstaller {
         return bundled
     }
 
-    nonisolated static func update(replacing version: String) throws {
+    /// The version in `kedvio --version`'s line; nil when another program answered.
+    nonisolated static func version(in line: String) -> String? {
+        let words = line.split(whereSeparator: \.isWhitespace)
+        return words.count >= 2 && words[0] == "kedvio" ? ToolsLogic.versionNumber(String(words[1])) : nil
+    }
+
+    /// Which file is there and when it was written, to notice a swap.
+    nonisolated private static func stamp(_ url: URL) -> [Int]? {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else { return nil }
+        return [Int(info.st_ino), Int(info.st_size), info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec]
+    }
+
+    nonisolated static func update() throws {
         guard let source = bundled else { throw Failure.notBundled }
-        try update(from: source, to: destination, replacing: version)
+        try update(from: source, to: destination, version: bundledVersion)
     }
 
     /// Swaps only the program: the old one stays beside it as `kedvio-<version>.bak`, and tools,
     /// settings and history aren't touched. The rename is atomic, so `target` always works.
-    nonisolated static func update(from source: URL, to target: URL, replacing version: String) throws {
+    /// What is there now is asked again here: the button may have been drawn a while ago.
+    nonisolated static func update(from source: URL, to target: URL, version new: String?) throws {
         let files = FileManager.default
         let folder = target.deletingLastPathComponent()
+        guard canUpdate(target, at: target) else { throw Failure.exists(target.path) }
+        let checked = stamp(target)
+        guard let answer = try? CoreCatalogue.run(["--version"], executable: target, timeout: .read),
+            let version = version(in: String(decoding: answer, as: UTF8.self))
+        else { throw Failure.notKedvio(target.path) }
+        // Someone updated it in the meantime; nothing older goes over it.
+        guard newer(than: version, bundled: new, own: true) != nil else { return }
         let backup = folder.appendingPathComponent("kedvio-\(version).bak")
         let staging = folder.appendingPathComponent(".kedvio-install-\(UUID().uuidString)")
         defer { try? files.removeItem(at: staging) }
         do {
-            // Checked again here: it may have become a link since the button was drawn.
-            guard canUpdate(target, at: target) else { throw Failure.exists(target.path) }
             if !files.fileExists(atPath: backup.path) {
                 try files.copyItem(at: target, to: backup)
             } else if !files.contentsEqual(atPath: target.path, andPath: backup.path) {
@@ -104,6 +118,8 @@ enum CLIInstaller {
             }
             try files.copyItem(at: source, to: staging)
             try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: staging.path)
+            // Another installer may have been here while this one was copying.
+            guard let checked, stamp(target) == checked else { throw Failure.changed(target.path) }
             guard rename(staging.path, target.path) == 0 else {
                 throw Failure.copy(String(cString: strerror(errno)))
             }
@@ -113,29 +129,4 @@ enum CLIInstaller {
             throw Failure.copy(error.localizedDescription)
         }
     }
-
-    /// Whether a login shell finds `kedvio` on its PATH, so the Terminal commands Kedvio shows
-    /// work as written. Reads PATH only; nothing is changed.
-    nonisolated static func onShellPath() async -> Bool? {
-        await Task.detached(priority: .utility) {
-            let shell = ProcessInfo.processInfo.environment["SHELL"].flatMap { $0.hasPrefix("/") ? $0 : nil } ?? "/bin/zsh"
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: shell)
-            process.arguments = ["-l", "-c", "command -v kedvio"]
-            process.standardInput = FileHandle.nullDevice
-            let output = Pipe()
-            process.standardOutput = output
-            process.standardError = FileHandle.nullDevice
-            do { try process.run() } catch { return nil }
-            let deadline = Date.now.addingTimeInterval(4)
-            while process.isRunning, Date.now < deadline { try? await Task.sleep(for: .milliseconds(50)) }
-            if process.isRunning { process.terminate(); return nil }
-            let found = String(data: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return process.terminationStatus == 0 && !found.isEmpty
-        }.value
-    }
-
-    /// The line to add to a shell profile when `~/.local/bin` isn't on PATH. Shown, never written.
-    static let pathLine = #"export PATH="$HOME/.local/bin:$PATH""#
 }

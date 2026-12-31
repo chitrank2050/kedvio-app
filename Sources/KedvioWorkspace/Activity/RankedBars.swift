@@ -126,10 +126,14 @@ struct RankedBars: View {
             .map { "\($0.series) \($0.value.usFormatted())" }
         let total = totals[label] ?? 0
         let lead = hover.label == nil ? "Top: " : ""
-        return Text(order.isEmpty ? " " : "\(lead)\(label) · ~\(KedvioFormat.compact(total)) \(unit)\(total == 1 ? "" : "s") saved"
-                    + (parts.count > 1 ? " · " + parts.joined(separator: ", ") : ""))
-            .font(KedvioFont.micro).foregroundStyle(KedvioTheme.inkSecondary).monospacedDigit()
-            .lineLimit(1)
+        return Text(
+            order.isEmpty
+                ? " "
+                : "\(lead)\(label) · ~\(KedvioFormat.compact(total)) \(unit)\(total == 1 ? "" : "s") saved"
+                    + (parts.count > 1 ? " · " + parts.joined(separator: ", ") : "")
+        )
+        .font(KedvioFont.micro).foregroundStyle(KedvioTheme.inkSecondary).monospacedDigit()
+        .lineLimit(1)
     }
 }
 
@@ -146,7 +150,8 @@ struct SeriesLegend: View {
         HStack(spacing: 14) {
             ForEach(series, id: \.self) { name in
                 HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: KedvioTheme.Radius.mark, style: .continuous).fill(colour(name)).frame(width: 8, height: 8)
+                    RoundedRectangle(cornerRadius: KedvioTheme.Radius.mark, style: .continuous).fill(colour(name)).frame(
+                        width: 8, height: 8)
                     Text(name)
                 }
             }
@@ -164,4 +169,3 @@ struct DayPoint: Identifiable, Equatable {
     let value: Int
     var id: String { "\(day.timeIntervalSinceReferenceDate)\u{1F}\(series)" }
 }
-

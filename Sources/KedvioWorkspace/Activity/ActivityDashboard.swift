@@ -56,10 +56,11 @@ struct ActivityDashboard: View {
     @AppStorage("getStarted.hidden") private var getStartedHidden = false
 
     private var showsGetStarted: Bool {
-        GetStartedCard.shows(onOverview: detail.page == .overview, checked: setup.checked,
-                             cliInstalled: setup.cli != nil, hidden: getStartedHidden,
-                             events: current.report?.eventCount,
-                             saved: current.report?.tokensSaved(rtk: currentSources?.totals?.rtkSummary.savedByDay ?? [:]) ?? 0)
+        GetStartedCard.shows(
+            onOverview: detail.page == .overview, checked: setup.checked,
+            cliInstalled: setup.cli != nil, hidden: getStartedHidden,
+            events: current.report?.eventCount,
+            saved: current.report?.tokensSaved(rtk: currentSources?.rtkSavedByDay ?? [:]) ?? 0)
     }
 
     private var current: ActivityState { detail.range == 7 ? state : month }
@@ -91,76 +92,91 @@ struct ActivityDashboard: View {
                     }
                     eventHistory(report, width: geometry.size.width, wide: wide)
                 } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: KedvioTheme.Metric.gap) {
-                        if detail.page != .events { context }
-                        if showsGetStarted {
-                            GetStartedCard(setup: setup, workspace: workspace)
-                        }
-                        if detail.page == .context {
-                            if let report = current.report {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: KedvioTheme.Metric.gap) {
+                            if detail.page != .events { context }
+                            if showsGetStarted {
+                                GetStartedCard(setup: setup, workspace: workspace)
+                            }
+                            if detail.page == .context {
+                                if let report = current.report {
+                                    if current.failed { refreshBanner(report) }
+                                    damageBanner(report)
+                                } else if current.failed {
+                                    RefreshFailedBanner(message: "Tool figures are missing. \(current.failure ?? "")") {
+                                        Task { await current.refresh() }
+                                    }
+                                }
+                                ContextWindowView(
+                                    report: current.report, dayCount: current.dayCount,
+                                    attemptedAt: current.attemptedAt, reportFailed: current.failed,
+                                    rtkCommands: current.report.flatMap { report in
+                                        currentSources?.rtkCommands(
+                                            in: report.days, rewrites: report.recordedEvents ?? [], until: report.checkedAt)
+                                    },
+                                    rtk: currentSources?.totals?.rtkSummary,
+                                    state: detail.contextWindow,
+                                    openCompression: { detail.page = .compression })
+                            } else if let report = current.report {
                                 if current.failed { refreshBanner(report) }
                                 damageBanner(report)
-                            } else if current.failed {
-                                RefreshFailedBanner(message: "Tool figures are missing. \(current.failure ?? "")") { Task { await current.refresh() } }
-                            }
-                            ContextWindowView(report: current.report, dayCount: current.dayCount,
-                                              attemptedAt: current.attemptedAt, reportFailed: current.failed,
-                                              rtkCommands: current.report.flatMap { report in currentSources?.rtkCommands(in: report.days, rewrites: report.recordedEvents ?? [], until: report.checkedAt) },
-                                              rtk: currentSources?.totals?.rtkSummary,
-                                              state: detail.contextWindow,
-                                              openCompression: { detail.page = .compression })
-                        } else if let report = current.report {
-                            if current.failed { refreshBanner(report) }
-                            damageBanner(report)
-                            if let issue = currentSources?.issue {
-                                sourcesBanner(issue, report: report)
-                            }
-                            if report.eventCount == 0 && showsGetStarted {
-                                // Get started already says what to do next; an empty card and
-                                // blank all-time totals would only repeat it.
-                                EmptyView()
-                            } else if report.eventCount == 0 {
-                                emptyPeriod(report)
-                            } else if detail.page == .clients || detail.page == .compression {
-                                ActivityBreakdown(report: report, page: detail.page, catalogue: workspace.catalogue,
-                                                  rtk: currentSources?.totals?.rtkSummary,
-                                                  rtkCommands: currentSources?.rtkCommands(in: report.days, rewrites: report.recordedEvents ?? [], until: report.checkedAt),
-                                                  openAllEvents: { detail.showEvents(matching: EventHistoryFilter(day: nil)) }) { name in
-                                    let filter = EventHistoryFilter(day: nil)
-                                    if detail.page == .clients {
-                                        filter.client = name
-                                    } else {
-                                        filter.tool = name
-                                        filter.kind = .folds
-                                    }
-                                    detail.showEvents(matching: filter)
+                                if let issue = currentSources?.issue {
+                                    sourcesBanner(issue, report: report)
                                 }
+                                if isEmpty(report) && showsGetStarted {
+                                    // Get started already says what to do next; an empty card and
+                                    // blank all-time totals would only repeat it.
+                                    EmptyView()
+                                } else if isEmpty(report) {
+                                    emptyPeriod(report)
+                                } else if detail.page == .clients || detail.page == .compression {
+                                    ActivityBreakdown(
+                                        report: report, page: detail.page, catalogue: workspace.catalogue, agentsOn: setup.agentsOn ?? [],
+                                        rtk: currentSources?.totals?.rtkSummary,
+                                        rtkCommands: currentSources?.rtkCommands(
+                                            in: report.days, rewrites: report.recordedEvents ?? [], until: report.checkedAt),
+                                        openAllEvents: { detail.showEvents(matching: EventHistoryFilter(day: nil)) }
+                                    ) { name in
+                                        let filter = EventHistoryFilter(day: nil)
+                                        if detail.page == .clients {
+                                            filter.client = name
+                                        } else {
+                                            filter.tool = name
+                                            filter.kind = .folds
+                                        }
+                                        detail.showEvents(matching: filter)
+                                    }
+                                } else {
+                                    ActivityPeriod(
+                                        report: report, selected: detail.range == 7 ? $state.selected : $month.selected,
+                                        sources: currentSources,
+                                        viewport: geometry.size, workspace: workspace, showEvents: detail.showEvents)
+                                }
+                                if isEmpty(report) && detail.page == .overview && !showsGetStarted {
+                                    ActivityTotalList(sources: currentSources)
+                                }
+                            } else if current.missingCLI {
+                                // Get started above carries the install; nothing else to read yet.
+                                EmptyView()
+                            } else if current.loading || !current.failed {
+                                ProgressView("Reading local activity…").frame(maxWidth: .infinity, minHeight: 180)
                             } else {
-                                ActivityPeriod(report: report, selected: detail.range == 7 ? $state.selected : $month.selected, sources: currentSources,
-                                               viewport: geometry.size, workspace: workspace, showEvents: detail.showEvents)
-                            }
-                            if report.eventCount == 0 && detail.page == .overview && !showsGetStarted { ActivityTotalList(sources: currentSources) }
-                        } else if current.missingCLI {
-                            // Get started above carries the install; nothing else to read yet.
-                            EmptyView()
-                        } else if current.loading || !current.failed {
-                            ProgressView("Reading local activity…").frame(maxWidth: .infinity, minHeight: 180)
-                        } else {
-                            ErrorCard("Couldn't read your activity",
-                                      message: current.failure ?? "Kedvio couldn't read the local savings report.",
-                                      file: current.damagedHistory ? KedvioPaths.ledger : nil) {
-                                Task { await current.refresh() }
+                                ErrorCard(
+                                    "Couldn't read your activity",
+                                    message: current.failure ?? "Kedvio couldn't read the local savings report.",
+                                    file: current.damagedHistory ? KedvioPaths.ledger : nil
+                                ) {
+                                    Task { await current.refresh() }
+                                }
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .pageColumn(bottomGutter: true)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .pageColumn(bottomGutter: true)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                // Tab reaches the cards below the fold before the footer.
-                .focusSection()
-                .id(detail.range)
+                    .scrollBounceBehavior(.basedOnSize)
+                    // Tab reaches the cards below the fold before the footer.
+                    .focusSection()
+                    .id(detail.range)
                 }
                 PageFooter { footer }
             }
@@ -180,6 +196,14 @@ struct ActivityDashboard: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task {
                 await setup.refresh()
+                await current.refresh(ifNeeded: true)
+            }
+        }
+        // A window left in front past midnight, or over a sleep, starts the new day by itself.
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: DispatchQueue.main)) { _ in
+            Task {
+                // A refresh already running at midnight would come back with yesterday.
+                while current.loading { try? await Task.sleep(for: .seconds(1)) }
                 await current.refresh(ifNeeded: true)
             }
         }
@@ -212,14 +236,19 @@ struct ActivityDashboard: View {
             ContextCommands(state: detail.contextWindow)
         }
         Spacer()
-        FooterNote(detail.page == .compression ? "Originals stay on this Mac" : detail.page == .context ? "Token counts only · stored on this Mac" : "Aggregate only · stored on this Mac")
+        FooterNote(
+            detail.page == .compression
+                ? "Originals stay on this Mac"
+                : detail.page == .context ? "Token counts only · stored on this Mac" : "Aggregate only · stored on this Mac")
     }
 
     /// The page's first row, with a way back when Events was opened from another page.
     private var context: some View {
         RangeRow(blurb: detail.page.blurb, report: current.report, range: $detail.range) {
             if detail.page == .events, let origin = detail.eventOrigin {
-                Button { detail.navigate(to: origin) } label: {
+                Button {
+                    detail.navigate(to: origin)
+                } label: {
                     Label(origin.rawValue, systemImage: "chevron.left")
                 }
                 .buttonStyle(.link)
@@ -228,9 +257,10 @@ struct ActivityDashboard: View {
                 Text("·").foregroundStyle(KedvioTheme.inkFaint)
             }
         } refresh: {
-            let help = current.report.map {
-                "Checked " + $0.checkedAt.formatted(date: .abbreviated, time: .shortened)
-            } ?? "Refresh activity (⌘R)"
+            let help =
+                current.report.map {
+                    "Checked " + $0.checkedAt.formatted(date: .abbreviated, time: .shortened)
+                } ?? "Refresh activity (⌘R)"
             if detail.page == .context {
                 ContextRefreshButton(state: detail.contextWindow, busy: current.loading, help: help) { Task { await current.refresh() } }
             } else {
@@ -241,10 +271,12 @@ struct ActivityDashboard: View {
 
     private func eventHistory(_ report: ActivityReport, width: CGFloat, wide: Bool) -> EventHistoryView {
         let hasRTKHistory = currentSources.map { $0.rtkCommands != nil } ?? true
-        return EventHistoryView(filter: detail.filter, events: history(for: report),
-                                days: report.days, total: report.eventCount, wide: wide,
-                                width: width, hasRTKHistory: hasRTKHistory,
-                                rtkUnread: currentSources?.issue != nil) {
+        return EventHistoryView(
+            filter: detail.filter, events: history(for: report),
+            days: report.days, total: report.eventCount, wide: wide,
+            width: width, recordingOn: setup.recording == true, hasRTKHistory: hasRTKHistory,
+            rtkUnread: currentSources?.issue != nil
+        ) {
             workspace.settingsSection = .measurement
             workspace.section = .settings
         }
@@ -275,26 +307,42 @@ struct ActivityDashboard: View {
     }
 
     private func refreshBanner(_ report: ActivityReport) -> some View {
-        RefreshFailedBanner(message: "Refresh failed. Showing the report from \(report.checkedAt.formatted(date: .abbreviated, time: .shortened)). \(current.failure ?? "")") {
+        RefreshFailedBanner(
+            message:
+                "Refresh failed. Showing the report from \(report.checkedAt.formatted(date: .abbreviated, time: .shortened)). \(current.failure ?? "")"
+        ) {
             Task { await current.refresh() }
         }
     }
 
+    /// Nothing folded and no RTK command either; RTK keeps its own history, so it can be the only one.
+    private func isEmpty(_ report: ActivityReport) -> Bool {
+        report.eventCount == 0
+            && currentSources?.rtkCommands(in: report.days, rewrites: report.recordedEvents ?? [], until: report.checkedAt)?.isEmpty
+                != false
+    }
+
     private func emptyPeriod(_ report: ActivityReport) -> some View {
         ContentUnavailableView {
-            Label(report.ledgerMissing ? "No recorded activity yet" : "No activity in the last \(detail.range) days",
-                  systemImage: "chart.bar.xaxis")
+            Label(
+                report.ledgerMissing ? "No recorded activity yet" : "No activity in the last \(detail.range) days",
+                systemImage: "chart.bar.xaxis")
         } description: {
             if report.ledgerMissing {
-                Text("Turn on output recording in Settings to measure savings from tool calls.")
+                Text(
+                    setup.recording == true
+                        ? "Savings appear after a new session runs a command."
+                        : "Turn on recording in Settings to measure savings from tool calls.")
             }
         } actions: {
             if detail.range == 7 && !report.ledgerMissing {
                 Button("Show 30 days") { detail.range = 30 }
             }
-            Button("Recording settings") {
-                workspace.settingsSection = .measurement
-                workspace.section = .settings
+            if setup.recording != true {
+                Button("Recording settings") {
+                    workspace.settingsSection = .measurement
+                    workspace.section = .settings
+                }
             }
         }
         .frame(maxWidth: .infinity)
@@ -325,7 +373,8 @@ struct ActivityPeriod: View {
 
     var body: some View {
         if let pinned = report.days.first(where: { $0.date == selected })
-            ?? report.days.last(where: { $0.events > 0 }) ?? report.days.last {
+            ?? report.days.last(where: { $0.events > 0 }) ?? report.days.last
+        {
             if let first = reviewEntries.first {
                 AttentionBanner(entry: first, total: reviewEntries.count) {
                     if workspace.sheet == nil {
@@ -335,17 +384,25 @@ struct ActivityPeriod: View {
                     workspace.section = .tools
                 }
             }
-            ActivityOverview(report: report, rtkSaved: sources?.totals?.rtkSummary.savedByDay ?? [:], catalogue: workspace.catalogue)
-            UsageChartCard(report: report, pinned: pinned, selected: $selected,
-                           height: min(200, max(110, viewport.height * 0.22)),
-                           rtkSaved: sources?.totals?.rtkSummary.savedByDay ?? [:],
-                           commands: sources?.rtkCommands(in: report.days, rewrites: report.recordedEvents ?? [], until: report.checkedAt) ?? []) {
+            ActivityOverview(report: report, rtkSaved: sources?.rtkSavedByDay ?? [:], catalogue: workspace.catalogue)
+            UsageChartCard(
+                report: report, pinned: pinned, selected: $selected,
+                height: min(200, max(110, viewport.height * 0.22)),
+                rtkSaved: sources?.rtkSavedByDay ?? [:],
+                commands: sources?.rtkCommands(in: report.days, rewrites: report.recordedEvents ?? [], until: report.checkedAt) ?? []
+            ) {
                 showEvents(EventHistoryFilter(day: pinned.date))
             }
-            ActivityHeatmap(events: report.recordedEvents ?? [], checkedAt: report.checkedAt,
-                            rtkSaved: sources?.totals?.rtkSummary.savedByDay ?? [:])
+            ActivityHeatmap(
+                events: report.recordedEvents ?? [],
+                commands: sources?.rtkCommands(in: report.days, rewrites: report.recordedEvents ?? [], until: report.checkedAt) ?? [],
+                checkedAt: report.checkedAt,
+                rtkSaved: sources?.rtkSavedByDay ?? [:])
             AdaptivePair {
-                RecentEventsCard(events: report.recordedEvents.map { $0 + (sources?.rtkCommands(in: report.days, rewrites: report.recordedEvents ?? [], until: report.checkedAt) ?? []) }, viewAll: { showEvents(EventHistoryFilter(day: nil)) }, openTool: showTool)
+                RecentEventsCard(
+                    events: report.recordedEvents.map {
+                        $0 + (sources?.rtkCommands(in: report.days, rewrites: report.recordedEvents ?? [], until: report.checkedAt) ?? [])
+                    }, viewAll: { showEvents(EventHistoryFilter(day: nil)) }, openTool: showTool)
             } trailing: {
                 ActivityTotalList(sources: sources)
             }
@@ -353,8 +410,8 @@ struct ActivityPeriod: View {
     }
 }
 
-private extension ActivityPage {
-    var title: String {
+extension ActivityPage {
+    fileprivate var title: String {
         switch self {
         case .overview: "Output savings"
         case .events: "Event history"
@@ -365,7 +422,7 @@ private extension ActivityPage {
     }
 
     /// Opens the context line; the period follows it.
-    var blurb: String {
+    fileprivate var blurb: String {
         switch self {
         case .overview: "Tokens your tools kept out of the model,"
         case .events: "Every recorded event,"

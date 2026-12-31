@@ -83,7 +83,8 @@ struct ContextSessions: View {
         let responses = "response\(spread.total == 1 ? "" : "s")"
         let figure = limit == nil ? spread.total.usFormatted() : "\(Self.share(spread))%"
         // The client's card above counts subagents too, so say why this total is smaller.
-        let detail = (limit.map { "of \(spread.total.usFormatted()) \(responses) past \(KedvioFormat.compact($0))" } ?? responses)
+        let detail =
+            (limit.map { "of \(spread.total.usFormatted()) \(responses) past \(KedvioFormat.compact($0))" } ?? responses)
             + (points.count < analysis?.points.count ?? 0 ? ", subagents left out" : "")
         KedvioCard("How full your context was") {
             let choices = state.enabled.filter { state.readings[$0]?.insight.analysis.sessions.isEmpty == false }
@@ -125,7 +126,9 @@ struct ContextSessions: View {
     static func notes(reading: ContextWindowState.Reading?, client: TranscriptClient, since: Date?) -> [String] {
         var lines: [String] = []
         if let left = reading?.remaining {
-            lines.append("Still catching up: \(left.usFormatted()) transcript file\(left == 1 ? "" : "s") left. Kedvio reads the rest on the next refresh.")
+            lines.append(
+                "Still catching up: \(left.usFormatted()) transcript file\(left == 1 ? "" : "s") left. Kedvio reads the rest on the next refresh."
+            )
         }
         return lines + TranscriptNotes.lines(status: reading?.status, client: client, since: since)
     }
@@ -137,10 +140,14 @@ enum TranscriptNotes {
     static func lines(status: TranscriptStatus?, client: TranscriptClient, since: Date?) -> [String] {
         var lines: [String] = []
         if status?.coverage?.capacity ?? 0 > 0 {
-            lines.append("\(client.name) has more history than Kedvio can read at once. It folds the oldest responses into the totals and reads the rest on the next refresh.")
+            lines.append(
+                "\(client.name) has more history than Kedvio can read at once. It folds the oldest responses into the totals and reads the rest on the next refresh."
+            )
         }
         if let folded = status?.foldedBefore, let since, folded > since {
-            lines.append("Responses before \(folded.formatted(date: .abbreviated, time: .shortened)) count in the totals, but Kedvio no longer keeps their context, so their sessions aren't shown.")
+            lines.append(
+                "Responses before \(folded.formatted(date: .abbreviated, time: .shortened)) count in the totals, but Kedvio no longer keeps their context, so their sessions aren't shown."
+            )
         }
         return lines
     }
@@ -187,7 +194,10 @@ private struct RangeLegend: View {
     }
 
     private func key(_ name: String, @ViewBuilder mark: () -> some View) -> some View {
-        HStack(spacing: KedvioTheme.Space.xs + 1) { mark(); Text(name) }
+        HStack(spacing: KedvioTheme.Space.xs + 1) {
+            mark()
+            Text(name)
+        }
     }
 }
 
@@ -248,11 +258,13 @@ private struct RangeChart: View {
     private func column(_ index: Int, top: Int) -> some View {
         let day = spread.days.indices.contains(index) ? spread.days[index] : nil
         let title = dates[index].formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        let detail = day.map {
-            let low = KedvioFormat.compact($0.low), high = KedvioFormat.compact($0.high)
-            return "\($0.responses.usFormatted()) response\($0.responses == 1 ? "" : "s") · "
-                + (low == high ? low : "mostly \(low)–\(high), typical \(KedvioFormat.compact($0.typical))")
-        } ?? "No sessions"
+        let detail =
+            day.map {
+                let low = KedvioFormat.compact($0.low)
+                let high = KedvioFormat.compact($0.high)
+                return "\($0.responses.usFormatted()) response\($0.responses == 1 ? "" : "s") · "
+                    + (low == high ? low : "mostly \(low)–\(high), typical \(KedvioFormat.compact($0.typical))")
+            } ?? "No sessions"
         return ZStack(alignment: .top) {
             (point.id == index ? KedvioTheme.hover : .clear)
             if let day { bar(day, index: index, top: top) }
@@ -269,15 +281,19 @@ private struct RangeChart: View {
     }
 
     private func bar(_ day: ContextSessions.Day, index: Int, top: Int) -> some View {
-        let width: CGFloat = dates.count > 7 ? 9 : 16, dot: CGFloat = dates.count > 7 ? 5 : 8
+        let width: CGFloat = dates.count > 7 ? 9 : 16
+        let dot: CGFloat = dates.count > 7 ? 5 : 8
         // A day of equal sizes is still a round mark, kept on the plot.
         let height = max(width, y(day.low, top) - y(day.high, top))
         let start = min(y(day.high, top), Self.height - height)
         // Where the limit cuts the bar: past it above, within it below.
         let cut = limit.map { min(1, max(0, (y($0, top) - start) / height)) } ?? 1
         return Capsule()
-            .fill(LinearGradient(stops: [.init(color: KedvioTheme.accent, location: cut), .init(color: KedvioTheme.inkTertiary, location: cut)],
-                                 startPoint: .top, endPoint: .bottom))
+            .fill(
+                LinearGradient(
+                    stops: [.init(color: KedvioTheme.accent, location: cut), .init(color: KedvioTheme.inkTertiary, location: cut)],
+                    startPoint: .top, endPoint: .bottom)
+            )
             .overlay(alignment: .top) {
                 Circle().fill(KedvioTheme.ink)
                     .frame(width: dot, height: dot)

@@ -8,18 +8,24 @@ struct WorkspaceApp: App {
     @AppStorage("showMenuBar") private var showMenuBar = true
     @AppStorage("appearance") private var appearance = AppearanceChoice.system.rawValue
 
+    /// Tall enough for the whole sidebar, on first launch and after setup.
+    static let windowSize = CGSize(width: 980, height: 720)
 
     var body: some Scene {
         Window("Kedvio", id: "workspace") {
             WorkspaceWindow(state: state, activity: activity, diagnostics: diagnostics)
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 960, height: 620)
+        .defaultSize(Self.windowSize)
         // Settings is a page of the workspace window; ⌘, opens it there.
         .commands {
             DestinationCommands(state: state)
             CommandGroup(after: .appInfo) { UpdateCommand() }
             CommandGroup(replacing: .appSettings) { SettingsCommand(state: state) }
+            CommandGroup(replacing: .help) {
+                Link("Kedvio Help", destination: HelpLink.docs)
+                Link("Report a Problem", destination: HelpLink.issues)
+            }
         }
 
         MenuBarExtra(isInserted: $showMenuBar) {
@@ -94,8 +100,10 @@ private struct WorkspaceWindow: View {
         }
         .animation(reduceMotion ? nil : KedvioMotion.page, value: showsSetup)
         .ignoresSafeArea(.container, edges: .top)
-        .frame(minWidth: showsSetup ? OnboardingView.size.width : sidebarVisible ? 692 : 532,
-               minHeight: showsSetup ? 440 : 600)
+        .frame(
+            minWidth: showsSetup ? OnboardingView.size.width : sidebarVisible ? 692 : 532,
+            minHeight: showsSetup ? 440 : 600
+        )
         .background(OnboardingWindowShape(active: showsSetup))
         .modifier(WorkspaceAppearance())
         .task {
@@ -142,8 +150,10 @@ private struct WorkspaceWindow: View {
         async let integrations: Void = diagnostics.readIntegrations()
         _ = await (catalogue, recent, monthly, storage, optimizerStatus, doctor, integrations)
         guard !Task.isCancelled else { return }
-        let timestamps = [state.lastChecked, activity.report?.checkedAt, month.report?.checkedAt,
-                          artifacts.checked, optimizer.checked, diagnostics.checkedAt, diagnostics.integrationsAt]
+        let timestamps = [
+            state.lastChecked, activity.report?.checkedAt, month.report?.checkedAt,
+            artifacts.checked, optimizer.checked, diagnostics.checkedAt, diagnostics.integrationsAt,
+        ]
         workspaceRefresh.failed = !timestamps.contains { ($0 ?? .distantPast) >= started }
         if !workspaceRefresh.failed { workspaceRefresh.checkedAt = .now }
     }
@@ -156,11 +166,12 @@ private struct WorkspaceWindow: View {
         case .tools: dashboard.open(.tools, in: state)
         case .client(let client): openEvents { $0.client = client.rawValue }
         case .events(let text): openEvents { $0.query = text }
-        case .refresh: Task {
-            async let everything: Void = refreshWorkspace()
-            async let servers: Void = mcp.refresh()
-            _ = await (everything, servers)
-        }
+        case .refresh:
+            Task {
+                async let everything: Void = refreshWorkspace()
+                async let servers: Void = mcp.refresh()
+                _ = await (everything, servers)
+            }
         case .checkForUpdates:
             state.checkForUpdates = true
             state.openSettings(.updates)
@@ -181,14 +192,16 @@ private struct WorkspaceWindow: View {
             // The title bar is drawn over this reserved strip so it can read the page's actions.
             Color.clear.frame(height: KedvioTheme.Metric.titleBar)
             HStack(spacing: 0) {
-                WorkspaceSidebar(state: state, activity: activity, month: month, dashboard: dashboard, selection: selection, rail: !sidebarVisible)
-                    .frame(width: sidebarVisible ? sidebarWidth : KedvioTheme.Metric.sidebarRail)
-                    .clipped()
-                    // Tab finishes the title bar, then the sidebar, then the page. Without
-                    // sections it crosses the window row by row.
-                    .focusSection()
-                    .background { SidebarMaterial() }
-                    .overlay(alignment: .trailing) { Rectangle().fill(KedvioTheme.hairline).frame(width: 1) }
+                WorkspaceSidebar(
+                    state: state, activity: activity, month: month, dashboard: dashboard, selection: selection, rail: !sidebarVisible
+                )
+                .frame(width: sidebarVisible ? sidebarWidth : KedvioTheme.Metric.sidebarRail)
+                .clipped()
+                // Tab finishes the title bar, then the sidebar, then the page. Without
+                // sections it crosses the window row by row.
+                .focusSection()
+                .background { SidebarMaterial() }
+                .overlay(alignment: .trailing) { Rectangle().fill(KedvioTheme.hairline).frame(width: 1) }
                 Group {
                     switch state.section {
                     case .activity:
@@ -196,8 +209,9 @@ private struct WorkspaceWindow: View {
                     case .tools:
                         ToolsView(state: state, week: activity, month: month, dashboard: dashboard)
                     case .diagnostics:
-                        DiagnosticsView(state: diagnostics, openTools: { state.section = .tools },
-                                        openSavedOutputs: { state.openSettings(.savedOutputs) }, open: { state.section = $0 })
+                        DiagnosticsView(
+                            state: diagnostics, openTools: { state.section = .tools },
+                            openSavedOutputs: { state.openSettings(.savedOutputs) }, open: { state.section = $0 })
                     case .mcp:
                         MCPServersView(state: mcp, week: activity, month: month, dashboard: dashboard, workspace: state)
                     case .optimizer:
@@ -213,15 +227,20 @@ private struct WorkspaceWindow: View {
                     case .artifacts:
                         ArtifactsView(state: artifacts) { state.section = $0 }
                     case .settings:
-                        WorkspaceSettings(initialSection: state.settingsSection, visit: state.settingsVisit, workspace: state, checkForUpdates: $state.checkForUpdates)
+                        WorkspaceSettings(
+                            initialSection: state.settingsSection, visit: state.settingsVisit, workspace: state,
+                            checkForUpdates: $state.checkForUpdates)
                     }
                 }
                 .environment(\.usesEventsTablePalette, showsWorkspaceRefresh)
                 .environment(\.strongerTableContrast, state.section == .settings)
                 .id(state.section)
                 // The outgoing page clears quickly so two pages' text never overlaps mid-transition.
-                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 4)),
-                                        removal: .opacity.animation(.easeOut(duration: 0.08))))
+                .transition(
+                    .asymmetric(
+                        insertion: .opacity.combined(with: .offset(y: 4)),
+                        removal: .opacity.animation(.easeOut(duration: 0.08)))
+                )
                 .animation(KedvioMotion.animation(.page, reduceMotion: reduceMotion), value: state.section)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .focusSection()
@@ -281,7 +300,9 @@ private struct WorkspaceWindow: View {
             Spacer(minLength: 12)
             HStack(spacing: 8) {
                 if let actions { actions }
-                Button { dashboard.search.open() } label: {
+                Button {
+                    dashboard.search.open()
+                } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "magnifyingglass").font(KedvioFont.glyph)
                         Keycap("⌘K")
@@ -344,17 +365,17 @@ private struct WorkspaceWindow: View {
     }
 
     private func destinationMenu(_ destination: SidebarDestination?) -> some View {
-            Menu {
-                ForEach(SidebarDestination.allCases) { item in
-                    Button(item.title) { navigate(item) }
-                }
-            } label: {
-                Text(destination?.title ?? "Settings").fontWeight(.semibold).foregroundStyle(KedvioTheme.ink)
+        Menu {
+            ForEach(SidebarDestination.allCases) { item in
+                Button(item.title) { navigate(item) }
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .accessibilityLabel("Navigate from " + (destination?.title ?? "Settings"))
+        } label: {
+            Text(destination?.title ?? "Settings").fontWeight(.semibold).foregroundStyle(KedvioTheme.ink)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Navigate from " + (destination?.title ?? "Settings"))
     }
 }
 
@@ -442,8 +463,8 @@ private struct DashboardKey: FocusedValueKey {
     typealias Value = DashboardState
 }
 
-private extension FocusedValues {
-    var dashboard: DashboardState? {
+extension FocusedValues {
+    fileprivate var dashboard: DashboardState? {
         get { self[DashboardKey.self] }
         set { self[DashboardKey.self] = newValue }
     }
@@ -466,4 +487,10 @@ private struct DestinationCommands: Commands {
             }
         }
     }
+}
+
+/// Where the Help menu and Settings › About point.
+enum HelpLink {
+    static let docs = URL(string: "https://github.com/chitrank2050/kedvio/tree/main/docs")!
+    static let issues = URL(string: "https://github.com/chitrank2050/kedvio/issues")!
 }

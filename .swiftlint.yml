@@ -1,0 +1,36 @@
+# Rules that catch mistakes. Layout belongs to swift-format (.swift-format).
+only_rules:
+  - async_without_await
+  - contains_over_first_not_nil
+  - discarded_notification_center_observer
+  - duplicate_conditions
+  - duplicate_enum_cases
+  - dynamic_inline
+  - fatal_error_message
+  - force_cast
+  - force_try
+  - force_unwrapping
+  - identical_operands
+  - implicitly_unwrapped_optional
+  - incompatible_concurrency_annotation
+  - invalid_swiftlint_command
+  - is_disjoint
+  - legacy_random
+  - orphaned_doc_comment
+  - overridden_super_call
+  - private_swiftui_state
+  - reduce_into
+  - self_in_property_initialization
+  - static_operator
+  - superfluous_disable_command
+  - todo
+  - unavailable_function
+  - unneeded_override
+  - unowned_variable_capture
+  - unused_closure_parameter
+  - unused_control_flow_label
+  - unused_enumerated
+  - unused_optional_binding
+  - weak_delegate
+  - yoda_condition
+included: [Sources, Tests, Package.swift]

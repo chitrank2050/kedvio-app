@@ -58,7 +58,7 @@ struct OutlineReport: Decodable {
 
 @MainActor
 final class OutlineState: ContextRun<OutlineReport> {
-    @Published var path = "" { didSet { if path != oldValue { forgetFailure() } } }
+    @Published var path = "" { didSet { if path != oldValue { forget() } } }
     @Published var typesOnly = false
 
     var canRun: Bool { !path.trimmed.isEmpty }
@@ -85,17 +85,24 @@ struct OutlineView: View {
     @ObservedObject var state: OutlineState
 
     var body: some View {
-        KedvioPage(title: "Symbol outline", subtitle: state.path.trimmed.isEmpty ? "Inspect signatures and line ranges in a source file." : "Signatures and line ranges in \((state.path.trimmed as NSString).lastPathComponent).",
-                   inlineAction: AnyView(
-                       ContextToolRunButton(title: "Outline", busy: state.load.isLoading, symbol: "list.bullet.indent",
-                                            prominent: state.load.value == nil) {
-                           if !state.canRun {
-                               guard let file = PathPicker.choose(directory: false) else { return }
-                               state.path = file
-                           }
-                           state.run()
-                       }
-                   )) {
+        KedvioPage(
+            title: "Symbol outline",
+            subtitle: state.path.trimmed.isEmpty
+                ? "Inspect signatures and line ranges in a source file."
+                : "Signatures and line ranges in \((state.path.trimmed as NSString).lastPathComponent).",
+            inlineAction: AnyView(
+                ContextToolRunButton(
+                    title: "Outline", busy: state.load.isLoading, symbol: "list.bullet.indent",
+                    prominent: state.load.value == nil
+                ) {
+                    if !state.canRun {
+                        guard let file = PathPicker.choose(directory: false) else { return }
+                        state.path = file
+                    }
+                    state.run()
+                }
+            )
+        ) {
             EmptyView()
         } content: {
             ContextToolInputs {
@@ -104,23 +111,29 @@ struct OutlineView: View {
                 SegmentedChoice(options: [("All symbols", false), ("Types only", true)], selection: $state.typesOnly)
                     .accessibilityLabel("Symbols")
                     .onChange(of: state.typesOnly) { _, _ in
-                        if state.load.value != nil { state.run() }
+                        if state.load.value != nil || state.load.isLoading { state.run() }
                     }
             }
             switch state.load {
             case .idle:
-                ContextPlaceholder(title: "No file outlined",
-                           detail: "Lists a source file's types and functions with signatures and line ranges, without the bodies, and how many tokens that saves over reading the whole file.",
-                           action: state.canRun ? nil : "Choose file",
-                           perform: { choosePath(into: $state.path, directory: false) },
-                           footnote: state.canRun ? "Press ⌘↩ or Outline above" : "A Swift, Rust, TypeScript, Python or other source file")
+                ContextPlaceholder(
+                    title: "No file outlined",
+                    detail:
+                        "Lists a source file's types and functions with signatures and line ranges, without the bodies, and how many tokens that saves over reading the whole file.",
+                    action: state.canRun ? nil : "Choose file",
+                    perform: { choosePath(into: $state.path, directory: false) },
+                    footnote: state.canRun ? "Press ⌘↩ or Outline above" : "A Swift, Rust, TypeScript, Python or other source file")
             case .loading:
                 ContextToolProgress(label: "Reading symbols…", cancel: state.cancel)
             case .failed(let message):
-                ContextPlaceholder(title: "Couldn't outline the file", detail: message,
-                                   action: "Choose file", perform: { choosePath(into: $state.path, directory: false) })
+                ContextPlaceholder(
+                    title: "Couldn't outline the file", detail: message,
+                    action: "Choose file", perform: { choosePath(into: $state.path, directory: false) })
             case .loaded(let report) where report.symbols.isEmpty:
-                ContextResultMessage(message: "No symbols in \((report.filePath as NSString).lastPathComponent) (\(languageName(report.language)), \(report.totalLines.usFormatted()) lines). Outline is for source files such as Swift, Rust, TypeScript or Python.", symbol: "list.bullet.indent", empty: true)
+                ContextResultMessage(
+                    message:
+                        "No symbols in \((report.filePath as NSString).lastPathComponent) (\(languageName(report.language)), \(report.totalLines.usFormatted()) lines). Outline is for source files such as Swift, Rust, TypeScript or Python.",
+                    symbol: "list.bullet.indent", empty: true)
             case .loaded(let report):
                 let depths = report.depths
                 savings(report)
@@ -128,8 +141,12 @@ struct OutlineView: View {
                     // The card above compares the tokens; the list header only counts.
                     Text("\(report.symbols.count.usFormatted()) symbols · \(report.totalLines.usFormatted()) lines")
                         .monospacedDigit()
-                        .help("The outline's tokens against reading all \(report.totalLines.usFormatted()) lines of this \(languageName(report.language)) file")
-                    Button { Pasteboard.copy(report.clipboardText) } label: {
+                        .help(
+                            "The outline's tokens against reading all \(report.totalLines.usFormatted()) lines of this \(languageName(report.language)) file"
+                        )
+                    Button {
+                        Pasteboard.copy(report.clipboardText)
+                    } label: {
                         Label("Copy", systemImage: "doc.on.doc")
                     }
                     .buttonStyle(.kedvioGhostSmall)
@@ -144,14 +161,20 @@ struct OutlineView: View {
                                     .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
                                     .help(imports.map(\.signature).joined(separator: "\n"))
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                Text(imports.count == 1 ? imports[0].lines : "L\(imports.map(\.startLine).min() ?? 1)–\(imports.map(\.startLine).max() ?? 1)")
-                                    .font(KedvioFont.footnote).foregroundStyle(KedvioTheme.inkTertiary).monospacedDigit().fixedSize()
+                                Text(
+                                    imports.count == 1
+                                        ? imports[0].lines
+                                        : "L\(imports.map(\.startLine).min() ?? 1)–\(imports.map(\.startLine).max() ?? 1)"
+                                )
+                                .font(KedvioFont.footnote).foregroundStyle(KedvioTheme.inkTertiary).monospacedDigit().fixedSize()
                             }
                         }
-                        ForEach(Array(report.symbols.enumerated()).filter { $0.element.kind != "import" }, id: \.element.id) { index, symbol in
+                        ForEach(Array(report.symbols.enumerated()).filter { $0.element.kind != "import" }, id: \.element.id) {
+                            index, symbol in
                             let depth = min(depths[index], 3)
                             CardRow(first: index == 0 && imports.isEmpty) {
-                                Text(symbol.signature).help(symbol.signature).font(KedvioFont.mono).lineLimit(1).truncationMode(.tail).textSelection(.enabled)
+                                Text(symbol.signature).help(symbol.signature).font(KedvioFont.mono).lineLimit(1).truncationMode(.tail)
+                                    .textSelection(.enabled)
                                     .foregroundStyle(depth == 0 ? KedvioTheme.ink : KedvioTheme.inkSecondary)
                                     .padding(.leading, CGFloat(depth) * 16)
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -164,7 +187,12 @@ struct OutlineView: View {
             }
         } footer: {
             Label("Same in Terminal", systemImage: "terminal").foregroundStyle(KedvioTheme.inkTertiary)
-            CommandChip(command: KedvioCLI.display(OutlineState.arguments(path: ContextPath.footer(state.path).replacingOccurrences(of: "<folder>", with: "<file>"), typesOnly: state.typesOnly).filter { $0 != "--json" }))
+            CommandChip(
+                command: KedvioCLI.display(
+                    OutlineState.arguments(
+                        path: ContextPath.footer(state.path).replacingOccurrences(of: "<folder>", with: "<file>"),
+                        typesOnly: state.typesOnly
+                    ).filter { $0 != "--json" }))
             Spacer()
             FooterNote("Read-only · nothing is written")
         }
@@ -183,7 +211,9 @@ struct OutlineView: View {
                 .frame(width: 140, alignment: .leading)
                 VStack(alignment: .leading, spacing: 6) {
                     bar("Whole file", "≈" + KedvioFormat.compact(report.fileTokens), 1, KedvioTheme.hairlineStrong)
-                    bar("Outline", "≈" + KedvioFormat.compact(report.outlineTokens), Double(report.outlineTokens) / Double(whole), KedvioTheme.signal)
+                    bar(
+                        "Outline", "≈" + KedvioFormat.compact(report.outlineTokens), Double(report.outlineTokens) / Double(whole),
+                        KedvioTheme.signal)
                 }
             }
         }

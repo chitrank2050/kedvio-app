@@ -47,7 +47,8 @@ struct ClientIntegrations: Decodable {
 
         var optimizerChanges: [OptimizerChange] {
             guard mechanism != "scoped_mcp",
-                  let client = Client.allCases.first(where: { $0.coreID == client }) else { return [] }
+                let client = Client.allCases.first(where: { $0.coreID == client })
+            else { return [] }
             return [true, false].compactMap { enabled in
                 let change = OptimizerChange(client: client, enabled: enabled)
                 // Offer only the change that moves away from the current state: a configured
@@ -80,4 +81,3 @@ struct ClientIntegrations: Decodable {
         }.value
     }
 }
-

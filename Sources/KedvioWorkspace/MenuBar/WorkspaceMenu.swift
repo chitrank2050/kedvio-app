@@ -15,11 +15,12 @@ struct WorkspaceMenu: View {
     }
 
     private var connection: MenuConnection {
-        MenuSummary.connection(missingCLI: activity.missingCLI || state.missingCLI,
-                               failed: activity.failed || state.issue != nil,
-                               checking: activity.loading || state.loading,
-                               hasReport: activity.report != nil,
-                               anyActive: state.lastChecked == nil ? nil : state.catalogue.contains(where: \.isActive))
+        MenuSummary.connection(
+            missingCLI: activity.missingCLI || state.missingCLI,
+            failed: activity.failed || state.issue != nil,
+            checking: activity.loading || state.loading,
+            hasReport: activity.report != nil,
+            anyActive: state.lastChecked == nil ? nil : state.catalogue.contains(where: \.isActive))
     }
 
     /// The CLI's own words for the last failed refresh: the savings report first, then the catalogue.
@@ -59,12 +60,14 @@ struct WorkspaceMenu: View {
             Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).hidden()
         }
         .tint(KedvioTheme.accent)
-        .background(ChartWindowObserver {
-            Task {
-                await activity.refresh(ifNeeded: true)
-                await state.refresh(ifNeeded: true)
+        .background(
+            ChartWindowObserver {
+                Task {
+                    await activity.refresh(ifNeeded: true)
+                    await state.refresh(ifNeeded: true)
+                }
             }
-        })
+        )
         .task { await state.refresh(ifNeeded: true) }
         .task(id: activity.report?.checkedAt) {
             guard let report = activity.report else { return }
@@ -103,7 +106,11 @@ struct WorkspaceMenu: View {
     /// The pill opens what fixes the state it names: setup without a CLI, Diagnostics after a failure.
     private var connectionAction: (() -> Void)? {
         switch connection {
-        case .cliMissing: { FirstRunGate.open(); showWorkspace(.activity) }
+        case .cliMissing:
+            {
+                FirstRunGate.open()
+                showWorkspace(.activity)
+            }
         case .unavailable: { showWorkspace(.diagnostics) }
         case .paused: { showWorkspace(.tools) }
         case .checking, .connected: nil
@@ -113,9 +120,10 @@ struct WorkspaceMenu: View {
     // MARK: Clients
 
     private var clients: some View {
-        let rows = MenuSummary.clientRows(report: activity.report, commands: model.commands(for: activity.report),
-                                          catalogue: state.catalogue, issue: state.issue != nil,
-                                          checked: state.lastChecked != nil)
+        let rows = MenuSummary.clientRows(
+            report: activity.report, commands: model.commands(for: activity.report),
+            catalogue: state.catalogue, issue: state.issue != nil,
+            checked: state.lastChecked != nil)
         return VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.client) { index, row in
                 MenuClientRow(row: row, first: index == 0) { openClient(row) }
@@ -135,6 +143,7 @@ struct WorkspaceMenu: View {
                 .font(KedvioFont.footnote).monospacedDigit()
                 .foregroundStyle(KedvioTheme.inkTertiary)
                 .lineLimit(1)
+                .help(model.sources?.issue ?? "")
             Spacer(minLength: KedvioTheme.Space.m)
             Button {
                 state.settingsSection = .general
@@ -147,7 +156,9 @@ struct WorkspaceMenu: View {
             }
             .keyboardShortcut(",", modifiers: .command)
             .accessibilityLabel("Settings")
-            Button { NSApp.terminate(nil) } label: {
+            Button {
+                NSApp.terminate(nil)
+            } label: {
                 HStack(spacing: KedvioTheme.Space.xs) {
                     Text("Quit")
                     Keycap("⌘Q")
@@ -167,7 +178,7 @@ struct WorkspaceMenu: View {
         if activity.loading { return "Checking…" }
         if activity.failed { return "Refresh failed" }
         guard let report = activity.report else { return "Checking…" }
-        return "Checked " + KedvioFormat.checked(report.checkedAt)
+        return MenuSummary.checked(KedvioFormat.checked(report.checkedAt), rtkIssue: model.sources?.issue)
     }
 
     // MARK: Navigation
@@ -243,7 +254,9 @@ struct MenuHero: Equatable {
 
     /// The highest day, latest first on a tie; nil when nothing was saved.
     var peak: (index: Int, value: Int)? {
-        guard let best = days.enumerated().max(by: { ($0.element, $0.offset) < ($1.element, $1.offset) }), best.element > 0 else { return nil }
+        guard let best = days.enumerated().max(by: { ($0.element, $0.offset) < ($1.element, $1.offset) }), best.element > 0 else {
+            return nil
+        }
         return (best.offset, best.element)
     }
 
@@ -319,13 +332,19 @@ enum MenuConnection: CaseIterable, Equatable {
 
 /// Pure functions behind the panel, so the figures are tested without a view.
 enum MenuSummary {
+    /// The footer line. With part of RTK's history unread, the total above it may be too low, so it says so.
+    static func checked(_ time: String, rtkIssue: String?) -> String {
+        rtkIssue == nil ? "Checked \(time)" : "Checked \(time), some figures missing"
+    }
+
     static func hero(report: ActivityReport, rtk: [Date: Int]) -> MenuHero {
         let days = report.days.map { report.saved(on: $0, rtk: rtk) }
-        return MenuHero(total: report.tokensSaved(rtk: rtk),
-                        today: report.days.last.flatMap { report.saved(on: $0, rtk: rtk) },
-                        days: days.map { $0 ?? 0 },
-                        dates: report.days.map(\.date),
-                        activeDays: days.filter { ($0 ?? 0) > 0 }.count)
+        return MenuHero(
+            total: report.tokensSaved(rtk: rtk),
+            today: report.days.last.flatMap { report.saved(on: $0, rtk: rtk) },
+            days: days.map { $0 ?? 0 },
+            dates: report.days.map(\.date),
+            activeDays: days.filter { ($0 ?? 0) > 0 }.count)
     }
 
     static func connection(missingCLI: Bool, failed: Bool, checking: Bool, hasReport: Bool, anyActive: Bool?) -> MenuConnection {
@@ -350,7 +369,9 @@ enum MenuSummary {
     }
 
     /// Every client, most saved first; clients with nothing saved keep the app's client order.
-    static func clientRows(report: ActivityReport?, commands: [RecordedEvent], catalogue: [Tool], issue: Bool, checked: Bool) -> [MenuClient] {
+    static func clientRows(report: ActivityReport?, commands: [RecordedEvent], catalogue: [Tool], issue: Bool, checked: Bool)
+        -> [MenuClient]
+    {
         let saved = savedByClient(records: report?.recordedEvents ?? [], commands: commands)
         let rows = Client.allCases.map { client -> MenuClient in
             let (status, detail, review) = toolState(client, catalogue: catalogue, issue: issue, checked: checked)
@@ -362,7 +383,8 @@ enum MenuSummary {
     static func sorted(_ rows: [MenuClient]) -> [MenuClient] {
         let order = Client.allCases
         return rows.sorted { a, b in
-            let lhs = a.saved ?? -1, rhs = b.saved ?? -1
+            let lhs = a.saved ?? -1
+            let rhs = b.saved ?? -1
             if lhs != rhs { return lhs > rhs }
             return (order.firstIndex(of: a.client) ?? 0) < (order.firstIndex(of: b.client) ?? 0)
         }
@@ -502,12 +524,14 @@ private struct MenuBars: View {
                 ForEach(Array(values.enumerated()), id: \.offset) { index, value in
                     // Width ratio 0.7; non-zero days at least 2 tall, empty days a 1 pt tick.
                     let height = value > 0 ? max(2, proxy.size.height * CGFloat(value) / peak * progress) : 1
-                    UnevenRoundedRectangle(topLeadingRadius: KedvioTheme.Radius.mark, bottomLeadingRadius: 0,
-                                           bottomTrailingRadius: 0, topTrailingRadius: KedvioTheme.Radius.mark,
-                                           style: .continuous)
-                        .fill(index == values.count - 1 && value > 0 ? KedvioTheme.signal : KedvioTheme.signalMuted)
-                        .frame(width: slot * 0.7, height: height)
-                        .frame(width: slot, height: proxy.size.height, alignment: .bottom)
+                    UnevenRoundedRectangle(
+                        topLeadingRadius: KedvioTheme.Radius.mark, bottomLeadingRadius: 0,
+                        bottomTrailingRadius: 0, topTrailingRadius: KedvioTheme.Radius.mark,
+                        style: .continuous
+                    )
+                    .fill(index == values.count - 1 && value > 0 ? KedvioTheme.signal : KedvioTheme.signalMuted)
+                    .frame(width: slot * 0.7, height: height)
+                    .frame(width: slot, height: proxy.size.height, alignment: .bottom)
                 }
             }
         }

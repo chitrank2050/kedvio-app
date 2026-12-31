@@ -3,7 +3,6 @@ import SwiftUI
 /// Activity-specific roles, resolved through the shared Instrument tokens.
 enum ActivityColors {
     static func workspace(_ scheme: ColorScheme) -> Color { KedvioTheme.canvas }
-    static func savingsInk(_ scheme: ColorScheme) -> Color { KedvioTheme.signal }
 }
 
 struct ActivityCard: ViewModifier {
@@ -78,23 +77,28 @@ struct ActivityOverview: View {
             parts.append("~\(KedvioFormat.compact(total / active))/day")
         }
         if let best = report.days.max(by: { (report.saved(on: $0, rtk: rtkSaved) ?? 0) < (report.saved(on: $1, rtk: rtkSaved) ?? 0) }),
-           let tokens = report.saved(on: best, rtk: rtkSaved), tokens > 0 {
+            let tokens = report.saved(on: best, rtk: rtkSaved), tokens > 0
+        {
             parts.append("best \(best.date.formatted(.dateTime.weekday(.abbreviated))) \(KedvioFormat.compact(tokens))")
         }
         let folds = report.estimatedTokens ?? 0
-        return ContextTile(label: "Tokens saved", value: total.map(KedvioFormat.compact),
-                           context: parts.isEmpty ? "Estimate unavailable" : parts.joined(separator: " · "),
-                           help: total.map { "\($0.usFormatted()) estimated tokens saved in the last \(report.days.count) days: \(folds.usFormatted()) by folding, \(($0 - folds).usFormatted()) by RTK. Counted from trimmed output, not from your bill." })
+        return ContextTile(
+            label: "Tokens saved", value: total.map(KedvioFormat.compact),
+            context: parts.isEmpty ? "Estimate unavailable" : parts.joined(separator: " · "),
+            help: total.map {
+                "\($0.usFormatted()) estimated tokens saved in the last \(report.days.count) days: \(folds.usFormatted()) by folding, \(($0 - folds).usFormatted()) by RTK. Counted from trimmed output, not from your bill."
+            })
     }
 
     private var reductionTile: some View {
         let reduction = report.outputReduction
         let input = report.days.compactMap(\.inputBytes).reduce(0, +)
         let output = report.days.compactMap(\.outputBytes).reduce(0, +)
-        return ContextTile(label: (reduction ?? 0) < 0 ? "Fold increase" : "Fold reduction",
-                           value: reduction.map { abs($0).formatted(.percent.precision(.fractionLength(1)).locale(KedvioFormat.us)) },
-                           context: input > 0 ? "\(KedvioFormat.bytes(input)) in → \(KedvioFormat.bytes(output)) out" : "No byte measurements",
-                           meter: reduction.map { max(0, $0) })
+        return ContextTile(
+            label: (reduction ?? 0) < 0 ? "Fold increase" : "Fold reduction",
+            value: reduction.map { abs($0).formatted(.percent.precision(.fractionLength(1)).locale(KedvioFormat.us)) },
+            context: input > 0 ? "\(KedvioFormat.bytes(input)) in → \(KedvioFormat.bytes(output)) out" : "No byte measurements",
+            meter: reduction.map { max(0, $0) })
     }
 
     private var eventsTile: some View {
@@ -111,16 +115,22 @@ struct ActivityOverview: View {
         }
         // Kedvio's own records. Events lists RTK's commands in place of the rewrites that routed
         // them, so its first tab counts differently; the help says so.
-        return ContextTile(label: "Recorded events", value: report.eventCount.usFormatted(), context: split,
-                           help: "Kedvio's records: folded outputs plus commands its hook routed to RTK. Events shows RTK's own command rows in place of those rewrites, under Folds and commands, and the rewrites on their own tab.")
+        return ContextTile(
+            label: "Recorded events", value: report.eventCount.usFormatted(), context: split,
+            help:
+                "Kedvio's records: folded outputs plus commands its hook routed to RTK. Events shows RTK's own command rows in place of those rewrites, under Folds and commands, and the rewrites on their own tab."
+        )
     }
 
     private var toolsTile: some View {
         let active = catalogue.filter(\.isActive).count
         let review = catalogue.filter { $0.states.values.contains { $0 == .drifted || $0 == .unknown } }.count
-        return tile("Active tools", catalogue.isEmpty ? nil : active.usFormatted(),
-                    context: catalogue.isEmpty ? "Reading configuration…" : review > 0 ? "\(review) need\(review == 1 ? "s" : "") review" : active == 0 ? "None turned on" : "All configured",
-                    contextTint: review > 0 ? KedvioTheme.warning : active == 0 ? nil : KedvioTheme.signal)
+        return tile(
+            "Active tools", catalogue.isEmpty ? nil : active.usFormatted(),
+            context: catalogue.isEmpty
+                ? "Reading configuration…"
+                : review > 0 ? "\(review) need\(review == 1 ? "s" : "") review" : active == 0 ? "None turned on" : "All configured",
+            contextTint: review > 0 ? KedvioTheme.warning : active == 0 ? nil : KedvioTheme.signal)
     }
 
     private func tile(_ label: String, _ value: String?, context: String, contextTint: Color? = nil) -> some View {
@@ -166,15 +176,22 @@ struct RecentEventsCard: View {
         } content: {
             if let events, !events.isEmpty {
                 // RTK commands that passed through unchanged saved nothing; leave them to Events.
-                let recent = Array(events.filter { !$0.isHook && !($0.isRTKCommand && ($0.savedTokens ?? 0) == 0) }
-                    .sorted { $0.timestamp > $1.timestamp }.prefix(5))
+                let recent = Array(
+                    events.filter { !$0.isHook && !($0.isRTKCommand && ($0.savedTokens ?? 0) == 0) }
+                        .sorted { $0.timestamp > $1.timestamp }.prefix(5))
                 VStack(spacing: 0) {
                     ForEach(recent) { event in
                         Rectangle().fill(KedvioTheme.hairline).frame(height: 1)
-                        TableRow { openTool(event.toolName) } content: { row(event) }
-                            .help("Show \(event.toolName) events")
-                            .accessibilityLabel("\(event.displayName), \(event.clientName), \(event.timestamp.formatted(.relative(presentation: .named)))")
-                            .accessibilityHint("Shows events for this tool")
+                        TableRow {
+                            openTool(event.toolName)
+                        } content: {
+                            row(event)
+                        }
+                        .help("Show \(event.toolName) events")
+                        .accessibilityLabel(
+                            "\(event.displayName), \(event.clientName), \(event.timestamp.formatted(.relative(presentation: .named)))"
+                        )
+                        .accessibilityHint("Shows events for this tool")
                     }
                 }
             } else {
@@ -186,9 +203,12 @@ struct RecentEventsCard: View {
     }
 
     private func row(_ event: RecordedEvent) -> some View {
-        ListRow(title: event.displayName,
-                subtitle: "\(event.isRTKCommand ? (event.client == nil ? "RTK" : event.clientName + " · RTK") : event.clientName) · \(event.timestamp.formatted(.relative(presentation: .named)))",
-                minHeight: KedvioTheme.Metric.rowTall) {
+        ListRow(
+            title: event.displayName,
+            subtitle:
+                "\(event.isRTKCommand ? (event.client == nil ? "RTK" : event.clientName + " · RTK") : event.clientName) · \(event.timestamp.formatted(.relative(presentation: .named)))",
+            minHeight: KedvioTheme.Metric.rowTall
+        ) {
             if event.isRTKCommand && event.client == nil {
                 // RTK's own history doesn't say which client ran the command.
                 Image(systemName: "terminal").font(KedvioFont.glyphSmall).foregroundStyle(KedvioTheme.inkSecondary)
@@ -202,7 +222,9 @@ struct RecentEventsCard: View {
             // What the row did, as the Events table says it: tokens and reduction for a fold,
             // the command's category for an RTK rewrite.
             if event.isHook {
-                if let category = event.categoryLabel { TagChip(category) } else {
+                if let category = event.categoryLabel {
+                    TagChip(category)
+                } else {
                     Text("Rewritten").font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
                 }
             } else {
@@ -213,7 +235,8 @@ struct RecentEventsCard: View {
                     if let reduction = event.reduction {
                         Text(reduction.formatted(.percent.precision(.fractionLength(0)).locale(KedvioFormat.us)))
                             .font(KedvioFont.caption)
-                            .foregroundStyle(reduction < 0 ? KedvioTheme.warning : reduction >= 0.5 ? KedvioTheme.signal : KedvioTheme.inkSecondary)
+                            .foregroundStyle(
+                                reduction < 0 ? KedvioTheme.warning : reduction >= 0.5 ? KedvioTheme.signal : KedvioTheme.inkSecondary)
                     }
                 }
                 .monospacedDigit()

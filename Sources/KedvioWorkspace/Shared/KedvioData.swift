@@ -52,22 +52,31 @@ struct ContextTile: View {
 /// The exact `kedvio` command behind an action, monospaced on a sunken chip. Click to copy.
 struct CommandChip: View {
     let command: String
+    /// For a command that works on the folder it runs in: where to go first.
+    var folder: String? = nil
+
+    private var start: String { (folder.map { "cd \(KedvioCLI.display([$0])) && " } ?? "") + "kedvio" }
 
     var body: some View {
-        Button { Pasteboard.copy("kedvio " + command) } label: {
+        Button {
+            Pasteboard.copy(start + " " + command)
+        } label: {
             HStack(spacing: 4) {
-                Text("kedvio").foregroundStyle(KedvioTheme.inkTertiary)
+                Text(start).lineLimit(1).truncationMode(.middle).foregroundStyle(KedvioTheme.inkTertiary)
                 Text(command).foregroundStyle(KedvioTheme.ink).lineLimit(1).truncationMode(.middle)
                 Image(systemName: "doc.on.doc").font(KedvioFont.glyphSmall).foregroundStyle(KedvioTheme.inkTertiary)
             }
             .font(KedvioFont.codeSmall)
             .padding(.horizontal, 8).frame(height: 22)
             .background(KedvioTheme.surfaceSunken, in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.chip, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: KedvioTheme.Radius.chip, style: .continuous).strokeBorder(ControlEdge(quiet: KedvioTheme.hairline)) }
+            .overlay {
+                RoundedRectangle(cornerRadius: KedvioTheme.Radius.chip, style: .continuous).strokeBorder(
+                    ControlEdge(quiet: KedvioTheme.hairline))
+            }
         }
         .buttonStyle(.plain)
-        .help("Copy kedvio \(command)")
-        .accessibilityLabel("Copy command: kedvio \(command)")
+        .help("Copy \(start) \(command)")
+        .accessibilityLabel("Copy command: \(start) \(command)")
     }
 }
 
@@ -123,8 +132,10 @@ struct KPICell: Identifiable {
     /// Opens the page behind the figure; the cell then shows a chevron and a hover wash.
     var action: (() -> Void)? = nil
 
-    init(_ label: String, value: String?, unit: String? = nil, note: String? = nil,
-         valueTint: Color? = nil, help: String? = nil, action: (() -> Void)? = nil) {
+    init(
+        _ label: String, value: String?, unit: String? = nil, note: String? = nil,
+        valueTint: Color? = nil, help: String? = nil, action: (() -> Void)? = nil
+    ) {
         self.id = label
         self.label = label
         self.value = value

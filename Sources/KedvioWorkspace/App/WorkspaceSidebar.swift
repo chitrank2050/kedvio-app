@@ -85,8 +85,11 @@ enum SidebarDestination: CaseIterable, Identifiable {
     static var groups: [(title: String, destinations: [Self])] {
         var result: [(title: String, destinations: [Self])] = []
         for item in allCases {
-            if result.last?.title == item.group { result[result.count - 1].destinations.append(item) }
-            else { result.append((item.group, [item])) }
+            if result.last?.title == item.group {
+                result[result.count - 1].destinations.append(item)
+            } else {
+                result.append((item.group, [item]))
+            }
         }
         return result
     }
@@ -130,36 +133,41 @@ struct WorkspaceSidebar: View {
             // Destinations scroll when the window is short; status and Settings stay pinned at the foot.
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 1) {
-                    if rail { railGroups } else {
-                    ForEach(Array(SidebarDestination.groups.enumerated()), id: \.offset) { index, group in
-                        let folded = disclosure.foldedGroups.contains(group.title)
-                        Button {
-                            if folded { disclosure.foldedGroups.remove(group.title) }
-                            else { disclosure.foldedGroups.insert(group.title) }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(group.title).tracking(0.44)
-                                Image(systemName: folded ? "chevron.right" : "chevron.down")
-                                    .font(.system(size: 8, weight: .semibold))
+                    if rail {
+                        railGroups
+                    } else {
+                        ForEach(Array(SidebarDestination.groups.enumerated()), id: \.offset) { index, group in
+                            let folded = disclosure.foldedGroups.contains(group.title)
+                            Button {
+                                if folded {
+                                    disclosure.foldedGroups.remove(group.title)
+                                } else {
+                                    disclosure.foldedGroups.insert(group.title)
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text(group.title).tracking(0.44)
+                                    Image(systemName: folded ? "chevron.right" : "chevron.down")
+                                        .font(.system(size: 8, weight: .semibold))
+                                }
+                                .font(KedvioFont.footnote.weight(.medium))
+                                .modifier(SidebarAccessory())
+                                .padding(.leading, 8)
+                                .padding(.vertical, 4)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .modifier(RowHover())
                             }
-                            .font(KedvioFont.footnote.weight(.medium))
-                            .modifier(SidebarAccessory())
-                            .padding(.leading, 8)
-                            .padding(.vertical, 4)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .modifier(RowHover())
+                            .buttonStyle(.plain)
+                            .accessibilityValue(folded ? "Collapsed" : "Expanded")
+                            .padding(.top, index == 0 ? 2 : 10)
+                            if folded {
+                                if let current, current.group == group.title { row(current) }
+                            } else if group.title == "Insights" {
+                                activityTree(group.destinations)
+                            } else {
+                                ForEach(group.destinations) { row($0) }
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityValue(folded ? "Collapsed" : "Expanded")
-                        .padding(.top, index == 0 ? 2 : 10)
-                        if folded {
-                            if let current, current.group == group.title { row(current) }
-                        } else if group.title == "Insights" {
-                            activityTree(group.destinations)
-                        } else {
-                            ForEach(group.destinations) { row($0) }
-                        }
-                    }
                     }
                 }
                 .animation(KedvioMotion.animation(.selection, reduceMotion: reduceMotion), value: current)
@@ -222,7 +230,9 @@ struct WorkspaceSidebar: View {
     /// Activity and its four pages hang from one parent on a guide line.
     private func activityTree(_ pages: [SidebarDestination]) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Button { select(.overview) } label: {
+            Button {
+                select(.overview)
+            } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "square.grid.2x2")
                         .font(KedvioFont.glyph)
@@ -250,9 +260,19 @@ struct WorkspaceSidebar: View {
     /// "Kedvio CLI 0.4.13": one quiet line that says whether the command line answered and which
     /// version it is; the dot says it's healthy.
     private var status: some View {
-        let text = state.missingCLI ? "Kedvio CLI · not installed" : state.issue != nil ? "Kedvio CLI · unavailable" : state.loading ? "Kedvio CLI · checking" : state.catalogue.isEmpty ? "Kedvio CLI" : "Kedvio CLI " + (state.cliVersion ?? "· ready")
+        let text =
+            state.missingCLI
+            ? "Kedvio CLI · not installed"
+            : state.issue != nil
+                ? "Kedvio CLI · unavailable"
+                : state.loading
+                    ? "Kedvio CLI · checking" : state.catalogue.isEmpty ? "Kedvio CLI" : "Kedvio CLI " + (state.cliVersion ?? "· ready")
         return HStack(spacing: 8) {
-            let tint = state.missingCLI ? KedvioTheme.inkFaint : state.issue != nil ? KedvioTheme.danger : state.loading || state.catalogue.isEmpty ? KedvioTheme.inkFaint : KedvioTheme.signal
+            let tint =
+                state.missingCLI
+                ? KedvioTheme.inkFaint
+                : state.issue != nil
+                    ? KedvioTheme.danger : state.loading || state.catalogue.isEmpty ? KedvioTheme.inkFaint : KedvioTheme.signal
             Group {
                 if state.issue != nil && !state.missingCLI {
                     Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
@@ -261,7 +281,9 @@ struct WorkspaceSidebar: View {
                 }
             }
             .foregroundStyle(tint)
-                .background(Circle().fill(state.issue == nil && !state.catalogue.isEmpty ? KedvioTheme.signalSoft : .clear).frame(width: 13, height: 13))
+            .background(
+                Circle().fill(state.issue == nil && !state.catalogue.isEmpty ? KedvioTheme.signalSoft : .clear).frame(width: 13, height: 13)
+            )
             if !rail { Text(text).font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary).lineLimit(1) }
         }
         .padding(.horizontal, rail ? 0 : 17)
@@ -276,7 +298,9 @@ struct WorkspaceSidebar: View {
     private func row(_ destination: SidebarDestination, child: Bool = false) -> some View {
         let selected = destination == current
         let shortcut = destination.shortcut
-        return Button { select(destination) } label: {
+        return Button {
+            select(destination)
+        } label: {
             // A child has no icon to space, so "Compression" fits beside its figure when narrow.
             HStack(spacing: child ? 0 : 8) {
                 if !child {
@@ -314,13 +338,17 @@ struct WorkspaceSidebar: View {
         switch destination {
         case .overview:
             // Counts show only above zero: a column of zeros on a fresh install is noise.
-            if let tokens = report?.tokensSaved(rtk: dashboard.sources?.rtkSavedByDay ?? [:]), tokens > 0 { detail(KedvioFormat.compact(tokens)) }
+            if let tokens = report?.tokensSaved(rtk: dashboard.sources?.rtkSavedByDay ?? [:]), tokens > 0 {
+                detail(KedvioFormat.compact(tokens))
+            }
         case .events:
             // The same rows the Events page lists by default: Kedvio's folds plus RTK's commands,
             // without rewrites or tool calls, which have their own views there.
             if let report {
                 let folds = report.recordedEvents.map { $0.filter { !$0.isHook && !$0.isToolCall }.count } ?? report.eventCount
-                let rtk = dashboard.sources?.rtkCommands(in: report.days, rewrites: report.recordedEvents ?? [], until: report.checkedAt)?.count ?? 0
+                let rtk =
+                    dashboard.sources?.rtkCommands(in: report.days, rewrites: report.recordedEvents ?? [], until: report.checkedAt)?.count
+                    ?? 0
                 if folds + rtk > 0 { detail((folds + rtk).usFormatted()) }
             }
         case .clients:

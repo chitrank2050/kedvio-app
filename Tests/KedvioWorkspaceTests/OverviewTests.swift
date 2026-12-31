@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 @Suite struct OverviewTests {
@@ -10,8 +11,9 @@ import Testing
     }
 
     private func event(_ iso: String, client: String = "claude", input: Int = 4_000, output: Int = 400) -> RecordedEvent {
-        RecordedEvent(timestamp: ISO8601DateFormatter().date(from: iso)!, client: client, source: "hook", tool: "fold",
-                      inputBytes: input, measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: output)
+        RecordedEvent(
+            timestamp: ISO8601DateFormatter().date(from: iso)!, client: client, source: "hook", tool: "fold",
+            inputBytes: input, measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: output)
     }
 
     private func day(_ offset: Int, tokens: Int?, events: Int = 1) -> ActivityDay {
@@ -42,7 +44,7 @@ import Testing
 
     @Test func activityDayFromRecordsBucketsByLocalDay() {
         // 23:50 and 00:10 India time are one minute apart in UTC terms but on different local days.
-        let late = event("2026-12-03T18:20:00Z")   // 23:50 IST, 3 Dec
+        let late = event("2026-12-03T18:20:00Z")  // 23:50 IST, 3 Dec
         let early = event("2026-12-03T18:40:00Z")  // 00:10 IST, 4 Dec
         let groups = Dictionary(grouping: [late, early]) { calendar.startOfDay(for: $0.timestamp) }
         #expect(groups.count == 2)
@@ -52,8 +54,5 @@ import Testing
         #expect(built.estimatedTokens == (4_000 - 400) / 4)
         #expect(built.inputBytes == 4_000)
     }
-
-
-
 
 }

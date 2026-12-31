@@ -61,7 +61,7 @@ Kedvio keeps its activity reports, context tools, and diagnostics in one workspa
 
 ## Colors
 
-Use graphite for the selected label and white for its tile on the light-gray rail. On dark appearance the rail becomes #1A1A1E, the tile #232327, primary ink #EDEDF1, and hover fill #2D2D33. Reserve indigo for interactive emphasis such as keyboard focus.
+Use graphite for the selected label and white for its tile on the light-gray rail. On dark appearance the rail becomes #1A1A1E, the tile #2D2D33, primary ink #EDEDF1, and hover a 5% white wash. Reserve indigo for interactive emphasis such as keyboard focus.
 
 ## Typography
 
@@ -75,11 +75,11 @@ Keep a 10-point gap between search and results, including an empty list. For a g
 
 ### Screen families
 
-| Task | Screens | Reading order and behavior |
-| --- | --- | --- |
-| Inspect a recent event or a server | Activity overview, MCP servers | Read the name first, then its timestamp or connection state. Keep trailing figures aligned. Reveal a truncated name or detail on hover. |
-| Compare or inspect results | Map, Pack, Outline, Learn, Artifacts | Place controls above results. Keep row groups inside one outline with full-width dividers. Preserve the original dashed empty placeholders. |
-| Check a client integration | Client settings | Align names and trailing controls with adjacent rows. Let long explanations increase row height. |
+| Task                               | Screens                              | Reading order and behavior                                                                                                                  |
+| ---------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Inspect a recent event or a server | Activity overview, MCP servers       | Read the name first, then its timestamp or connection state. Keep trailing figures aligned. Reveal a truncated name or detail on hover.     |
+| Compare or inspect results         | Map, Pack, Outline, Learn, Artifacts | Place controls above results. Keep row groups inside one outline with full-width dividers. Preserve the original dashed empty placeholders. |
+| Check a client integration         | Client settings                      | Align names and trailing controls with adjacent rows. Let long explanations increase row height.                                            |
 
 A compact result row starts at 40 points. Use 5 points of vertical padding and 9 points between items. In tabular groups, inherit horizontal insets from the header so labels and values stay aligned. The 40-point component token describes the minimum. Keep chart plots and dense event tables at their own measured dimensions.
 
@@ -89,13 +89,13 @@ Use the existing Generate map button as the visual reference for the page action
 
 Use 12-point insets in input cards, 12 points between input rows and 8 points between adjacent fields. Align controls along their bottom edge. Give the workspace path the full first row on Map and Pack, including Choose. Keep short fields close together and leave unused space on the right. Allow fields to shrink or wrap as space narrows.
 
-| Page | Header action | Layout and behavior |
-| --- | --- | --- |
-| Map | Generate map | Left-align Focus at up to 320 pt beside Max tokens at 96 pt, with an 8 pt gap. Size ranked results to the content within bounds. Pair Ranked modules with Digest when space permits and stack them at narrow widths. Keep Digest available with zero ranked modules. |
-| Pack | Preview selection | Group Include, Exclude, Changed since and Max tokens below Workspace. Wrap at narrow widths. Extend the divider above Redact secrets to both card edges while keeping text inset and the switch trailing. Show token budget before included files. |
-| Outline | Outline | Keep File, Choose and the symbol filter together when they fit. With no path, Outline opens the file picker. Cancel leaves the page unchanged. A selection runs Outline. Align line ranges at the trailing edge. |
-| Learn | Analyze | Group Workspace, Target and Commits. Keep guideline selections, kept count and target path visible before Add guidelines. Analysis is a preview. |
-| Artifacts | Reveal in Finder | Use the small filled folder action when the storage root is available. Keep storage figures above the list, Expand aligned at the end of each row and prune review separate. |
+| Page      | Header action     | Layout and behavior                                                                                                                                                                                                                                                  |
+| --------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Map       | Generate map      | Left-align Focus at up to 320 pt beside Max tokens at 96 pt, with an 8 pt gap. Size ranked results to the content within bounds. Pair Ranked modules with Digest when space permits and stack them at narrow widths. Keep Digest available with zero ranked modules. |
+| Pack      | Preview selection | Group Include, Exclude, Changed since and Max tokens below Workspace. Wrap at narrow widths. Extend the divider above Redact secrets to both card edges while keeping text inset and the switch trailing. Show token budget before included files.                   |
+| Outline   | Outline           | Keep File, Choose and the symbol filter together when they fit. With no path, Outline opens the file picker. Cancel leaves the page unchanged. A selection runs Outline. Align line ranges at the trailing edge.                                                     |
+| Learn     | Analyze           | Group Workspace, Target and Commits. Keep guideline selections, kept count and target path visible before Add guidelines. Analysis is a preview.                                                                                                                     |
+| Artifacts | Reveal in Finder  | Use the small filled folder action when the storage root is available. Keep storage figures above the list, Expand aligned at the end of each row and prune review separate.                                                                                         |
 
 **Empty states.** Preserve the original centered dashed ContextPlaceholder on all five pages, including explanatory text, conditional picker or Open Optimizer action, footnotes and keyboard hints. Keep a completed search with zero matches distinct from the initial state. Use a compact progress row with Cancel while running.
 
@@ -134,3 +134,5 @@ For a choice popover, use a 320-point reference width, a 340-point height cap, 1
 ## Do's and Don'ts
 
 Keep the current destination reachable inside its folded group. Use the same outer row width for hover and selection. Preserve independent states for keyboard focus, pointer hover, and the current destination.
+
+The document follows the [design-md skill](https://github.com/technicianofthesacred/design-md-skill/tree/813e57e8503282a9c60215fb081f2eaea4b958db/skills/design-md).

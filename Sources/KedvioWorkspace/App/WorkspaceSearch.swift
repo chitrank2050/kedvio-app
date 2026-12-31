@@ -3,9 +3,19 @@ import SwiftUI
 
 /// One thing ⌘K can open. Nothing here changes a client: those rows open the page that reviews the change.
 struct SearchItem: Identifiable {
-    enum Group: String { case pages = "Pages", settings = "Settings", tools = "Tools and clients", actions = "Actions", events = "Events" }
+    enum Group: String {
+        case pages = "Pages"
+        case settings = "Settings"
+        case tools = "Tools and clients"
+        case actions = "Actions"
+        case events = "Events"
+    }
     enum Target {
-        case page(SidebarDestination), settings(SettingsSection), tools, client(Client), events(String)
+        case page(SidebarDestination)
+        case settings(SettingsSection)
+        case tools
+        case client(Client)
+        case events(String)
         case refresh, checkForUpdates, showData, setup
     }
 
@@ -24,7 +34,8 @@ struct SearchItem: Identifiable {
     /// How well the typed words fit, best first: the whole title, its start, a word in it, a related word,
     /// then any part of the title. Nil when a word fits nowhere.
     func rank(_ words: [String]) -> Int? {
-        let name = Self.plain(title), related = Self.plain(keywords + " " + detail)
+        let name = Self.plain(title)
+        let related = Self.plain(keywords + " " + detail)
         let starts = { (text: String, word: String) in
             text.split { !$0.isLetter && !$0.isNumber && $0 != "." }.contains { $0.hasPrefix(word) }
         }
@@ -32,10 +43,15 @@ struct SearchItem: Identifiable {
         var total = 0
         for word in words {
             if name.hasPrefix(word) { continue }
-            if starts(name, word) { total += 1 }
-            else if starts(related, word) { total += 2 }
-            else if word.count > 1, name.contains(word) { total += 3 }
-            else { return nil }
+            if starts(name, word) {
+                total += 1
+            } else if starts(related, word) {
+                total += 2
+            } else if word.count > 1, name.contains(word) {
+                total += 3
+            } else {
+                return nil
+            }
         }
         return total
     }
@@ -56,47 +72,62 @@ struct SearchItem: Identifiable {
         var groups: [Group] = []
         for hit in hits where !groups.contains(hit.group) { groups.append(hit.group) }
         return groups.flatMap { group in hits.filter { $0.group == group } }
-            + [SearchItem(group: .events, title: "Search events for “\(text)”", detail: "Opens Events with this search",
-                          symbol: "list.bullet.rectangle", target: .events(text))]
+            + [
+                SearchItem(
+                    group: .events, title: "Search events for “\(text)”", detail: "Opens Events with this search",
+                    symbol: "list.bullet.rectangle", target: .events(text))
+            ]
     }
 
     /// Everything but the events row, in the order it is listed. Settings titles match the rows in `WorkspaceSettings`.
     @MainActor static func all(tools: [Tool]) -> [SearchItem] {
         SidebarDestination.allCases.map { page in
-            SearchItem(group: .pages, title: page.title, detail: page.group, symbol: page.symbol,
-                       shortcut: page.shortcut.map { "⌘\($0)" }, keywords: page.searchWords, target: .page(page))
+            SearchItem(
+                group: .pages, title: page.title, detail: page.group, symbol: page.symbol,
+                shortcut: page.shortcut.map { "⌘\($0)" }, keywords: page.searchWords, target: .page(page))
         }
-        + [SearchItem(group: .pages, title: WorkspaceSettings.title, shortcut: "⌘,", keywords: "preferences options", target: .settings(.general))]
-        + [
-            setting("Theme", .general, "dark light appearance mode"),
-            setting("Open at login", .general, "startup launch start"),
-            setting("Show in the menu bar", .general, "icon"),
-            setting("Get started", .general, "checklist"),
-            setting("Record savings", .measurement, "metrics privacy recording"),
-            setting("Stored events", .measurement, "history file metrics.jsonl"),
-            setting("Codex transcripts", .measurement, "reading consent"),
-            setting("Claude Code transcripts", .measurement, "reading consent"),
-            setting("Keep for", .savedOutputs, "saved outputs artifacts retention days delete"),
-            setting("Use at most", .savedOutputs, "saved outputs artifacts storage space limit MB"),
-            setting("Kedvio CLI", .updates, "version upgrade"),
-            setting("Catalogue tools", .updates, "upgrade"),
-            setting("Local data", .about, "folder files"),
-            setting("Remove Kedvio integrations", .uninstall, "delete"),
-        ]
-        + tools.map { SearchItem(group: .tools, title: $0.name, detail: "Open in Tools", symbol: "shippingbox", keywords: $0.id, target: .tools) }
-        + Client.allCases.map {
-            SearchItem(group: .tools, title: $0.rawValue, detail: "Events from this client", symbol: "desktopcomputer",
-                       keywords: "agent", target: .client($0))
-        }
-        + [
-            SearchItem(group: .actions, title: "Refresh everything", detail: "Reads your data again", symbol: "arrow.clockwise",
-                       keywords: "reload update", target: .refresh),
-            SearchItem(group: .actions, title: "Check for updates", detail: "Asks GitHub, changes nothing", symbol: "arrow.down.circle",
-                       keywords: "version upgrade", target: .checkForUpdates),
-            SearchItem(group: .actions, title: "Show local data in Finder", symbol: "folder", keywords: "files open", target: .showData),
-            SearchItem(group: .actions, title: "Run setup again", detail: "Opens the welcome steps", symbol: "play",
-                       keywords: "onboarding install", target: .setup),
-        ]
+            + [
+                SearchItem(
+                    group: .pages, title: WorkspaceSettings.title, shortcut: "⌘,", keywords: "preferences options",
+                    target: .settings(.general))
+            ]
+            + [
+                setting("Theme", .general, "dark light appearance mode"),
+                setting("Open at login", .general, "startup launch start"),
+                setting("Show in the menu bar", .general, "icon"),
+                setting("Get started", .general, "checklist"),
+                setting("Record savings", .measurement, "metrics privacy recording"),
+                setting("Stored events", .measurement, "history file metrics.jsonl"),
+                setting("Codex transcripts", .measurement, "reading consent"),
+                setting("Claude Code transcripts", .measurement, "reading consent"),
+                setting("Keep for", .savedOutputs, "saved outputs artifacts retention days delete"),
+                setting("Use at most", .savedOutputs, "saved outputs artifacts storage space limit MB"),
+                setting("Kedvio CLI", .updates, "version upgrade"),
+                setting("Catalogue tools", .updates, "upgrade"),
+                setting("Local data", .about, "folder files"),
+                setting("Remove Kedvio integrations", .uninstall, "delete"),
+            ]
+            + tools.map {
+                SearchItem(group: .tools, title: $0.name, detail: "Open in Tools", symbol: "shippingbox", keywords: $0.id, target: .tools)
+            }
+            + Client.allCases.map {
+                SearchItem(
+                    group: .tools, title: $0.rawValue, detail: "Events from this client", symbol: "desktopcomputer",
+                    keywords: "agent", target: .client($0))
+            }
+            + [
+                SearchItem(
+                    group: .actions, title: "Refresh everything", detail: "Reads your data again", symbol: "arrow.clockwise",
+                    keywords: "reload update", target: .refresh),
+                SearchItem(
+                    group: .actions, title: "Check for updates", detail: "Asks GitHub, changes nothing", symbol: "arrow.down.circle",
+                    keywords: "version upgrade", target: .checkForUpdates),
+                SearchItem(
+                    group: .actions, title: "Show local data in Finder", symbol: "folder", keywords: "files open", target: .showData),
+                SearchItem(
+                    group: .actions, title: "Run setup again", detail: "Opens the welcome steps", symbol: "play",
+                    keywords: "onboarding install", target: .setup),
+            ]
     }
 
     private static func setting(_ title: String, _ section: SettingsSection, _ keywords: String) -> SearchItem {
@@ -104,8 +135,8 @@ struct SearchItem: Identifiable {
     }
 }
 
-private extension SidebarDestination {
-    var searchWords: String {
+extension SidebarDestination {
+    fileprivate var searchWords: String {
         switch self {
         case .overview: "savings home dashboard"
         case .events: "history log commands folds"
@@ -153,12 +184,14 @@ final class SearchState: ObservableObject {
         isOpen = true
         // Read ahead of the page's own shortcuts: Events uses Esc for Back.
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self, weak window] event in
-            let code = event.keyCode, number = event.windowNumber
-            let plain = event.modifierFlags.intersection([.command, .option, .control]).isEmpty
+            let code = event.keyCode
+            let number = event.windowNumber
+            let plain = event.modifierFlags.isDisjoint(with: [.command, .option, .control])
             let used = MainActor.assumeIsolated {
                 guard let self, let window, plain, number == window.windowNumber,
-                      // An input method is composing: these keys belong to it.
-                      (window.firstResponder as? NSTextView)?.hasMarkedText() != true else { return false }
+                    // An input method is composing: these keys belong to it.
+                    (window.firstResponder as? NSTextView)?.hasMarkedText() != true
+                else { return false }
                 return self.press(code)
             }
             return used ? nil : event
@@ -250,15 +283,21 @@ private struct SearchPanel: View {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").font(KedvioFont.glyph).foregroundStyle(KedvioTheme.inkTertiary)
                     .accessibilityHidden(true)
-                TextField(text: $search.query, prompt: Text("Search pages, settings, tools and events").foregroundStyle(KedvioTheme.inkTertiary)) {
+                TextField(
+                    text: $search.query, prompt: Text("Search pages, settings, tools and events").foregroundStyle(KedvioTheme.inkTertiary)
+                ) {
                     Text("Search Kedvio")
                 }
                 .textFieldStyle(.plain)
                 .font(KedvioFont.body)
                 .foregroundStyle(KedvioTheme.ink)
                 .focused($focused)
-                Button { search.close() } label: { Keycap("esc") }
-                    .buttonStyle(.plain).accessibilityLabel("Close search")
+                Button {
+                    search.close()
+                } label: {
+                    Keycap("esc")
+                }
+                .buttonStyle(.plain).accessibilityLabel("Close search")
             }
             .padding(.horizontal, KedvioTheme.Space.xl)
             .frame(height: KedvioTheme.Metric.titleBar)
@@ -317,7 +356,9 @@ private struct SearchPanel: View {
     }
 
     private func row(_ item: SearchItem, selected: Bool) -> some View {
-        Button { search.run(item) } label: {
+        Button {
+            search.run(item)
+        } label: {
             HStack(spacing: 10) {
                 Group {
                     if case .client(let client) = item.target {

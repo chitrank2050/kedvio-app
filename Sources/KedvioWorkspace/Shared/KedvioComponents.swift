@@ -253,8 +253,10 @@ extension EnvironmentValues {
 }
 
 extension KedvioCard where Accessory == EmptyView {
-    init(_ title: String?, padding: CGFloat = KedvioTheme.Metric.cardPadding, flush: Bool = false,
-         headerBottomPadding: CGFloat = 11, @ViewBuilder content: () -> Content) {
+    init(
+        _ title: String?, padding: CGFloat = KedvioTheme.Metric.cardPadding, flush: Bool = false,
+        headerBottomPadding: CGFloat = 11, @ViewBuilder content: () -> Content
+    ) {
         self.title = title
         self.padding = padding
         self.flush = flush
@@ -265,8 +267,10 @@ extension KedvioCard where Accessory == EmptyView {
 }
 
 extension KedvioCard {
-    init(_ title: String?, padding: CGFloat = KedvioTheme.Metric.cardPadding, flush: Bool = false,
-         headerBottomPadding: CGFloat = 11, @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content) {
+    init(
+        _ title: String?, padding: CGFloat = KedvioTheme.Metric.cardPadding, flush: Bool = false,
+        headerBottomPadding: CGFloat = 11, @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content
+    ) {
         self.title = title
         self.padding = padding
         self.flush = flush
@@ -298,9 +302,10 @@ struct StatusPill: View {
 
     /// A quiet chip: a dot and a word. Green is the dot alone; amber and red tint the word too.
     var body: some View {
-        StatusChip(dot: tint, text: text,
-                   ink: kind == .ok ? KedvioTheme.inkSecondary : kind == .neutral ? KedvioTheme.inkTertiary : tint,
-                   fill: background, outlined: kind == .neutral, hollow: kind == .neutral)
+        StatusChip(
+            dot: tint, text: text,
+            ink: kind == .ok ? KedvioTheme.inkSecondary : kind == .neutral ? KedvioTheme.inkTertiary : tint,
+            fill: background, outlined: kind == .neutral, hollow: kind == .neutral)
     }
 
     private var background: Color {
@@ -324,8 +329,11 @@ struct SurfaceCard: ViewModifier {
         content
             .background(KedvioTheme.surface, in: shape)
             .overlay {
-                shape.strokeBorder(contrast == .increased ? KedvioTheme.controlBorder : strongerTableContrast ? KedvioTheme.hairlineStrong : KedvioTheme.line)
-                    .allowsHitTesting(false)
+                shape.strokeBorder(
+                    contrast == .increased
+                        ? KedvioTheme.controlBorder : strongerTableContrast ? KedvioTheme.hairlineStrong : KedvioTheme.line
+                )
+                .allowsHitTesting(false)
             }
     }
 }
@@ -418,8 +426,14 @@ struct TableRow<Content: View>: View {
             // Keyboard-driven focus only, so opening a page never lands a focus ring on its first row.
             .focusable(interactions: .activate)
             .focusEffectDisabled()
-            .onKeyPress(.space) { action(); return .handled }
-            .onKeyPress(.return) { action(); return .handled }
+            .onKeyPress(.space) {
+                action()
+                return .handled
+            }
+            .onKeyPress(.return) {
+                action()
+                return .handled
+            }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { action() }
@@ -471,7 +485,9 @@ struct SummaryTabs<Value: Hashable>: View {
 
     private func cell(_ tab: SummaryTab<Value>) -> some View {
         let chosen = tab.value == selection
-        return Button { selection = tab.value } label: {
+        return Button {
+            selection = tab.value
+        } label: {
             VStack(alignment: .leading, spacing: 0) {
                 Text(tab.label)
                     .font(KedvioFont.sectionLabel)

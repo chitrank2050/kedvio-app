@@ -92,7 +92,10 @@ struct DoctorCheck: Identifiable, Equatable {
 }
 
 enum DoctorCategory: String, CaseIterable, Identifiable {
-    case clients = "Clients", runtimes = "Runtimes", tools = "Tools", recording = "Recording"
+    case clients = "Clients"
+    case runtimes = "Runtimes"
+    case tools = "Tools"
+    case recording = "Recording"
     var id: Self { self }
 }
 
@@ -111,17 +114,20 @@ enum DoctorSummary {
 
     static func sections(_ report: DiagnosticsReport) -> [DoctorSection] {
         let clients = report.clients.enumerated().map { index, client in
-            DoctorCheck(id: "client:\(index)", name: client.name.replacingOccurrences(of: " CLI", with: ""),
-                        detail: client.detected ? nil : "Not found on this Mac",
-                        version: client.detected ? version(client.version) : nil,
-                        status: client.detected ? .passed : .off)
+            DoctorCheck(
+                id: "client:\(index)", name: client.name.replacingOccurrences(of: " CLI", with: ""),
+                detail: client.detected ? nil : "Not found on this Mac",
+                version: client.detected ? version(client.version) : nil,
+                status: client.detected ? .passed : .off)
         }
         let runtimes = report.runtimes.map { runtime in
-            DoctorCheck(id: "runtime:\(runtime.name)", name: runtime.name.prefix(1).uppercased() + runtime.name.dropFirst(),
-                        detail: !runtime.installed ? "Not installed. Only tools that run on it need it"
-                            : runtime.healthy ? nil : "Installed, but its check failed",
-                        version: runtime.installed ? version(runtime.version) : nil,
-                        status: !runtime.installed ? .off : runtime.healthy ? .passed : .warning)
+            DoctorCheck(
+                id: "runtime:\(runtime.name)", name: runtime.name.prefix(1).uppercased() + runtime.name.dropFirst(),
+                detail: !runtime.installed
+                    ? "Not installed. Only tools that run on it need it"
+                    : runtime.healthy ? nil : "Installed, but its check failed",
+                version: runtime.installed ? version(runtime.version) : nil,
+                status: !runtime.installed ? .off : runtime.healthy ? .passed : .warning)
         }
         var tools: [DoctorCheck] = []
         var claimed = Set<String>()
@@ -130,24 +136,32 @@ enum DoctorSummary {
             let issues = report.problems.filter { $0.toolID == id }
             claimed.insert(id)
             if !issues.isEmpty || !tool.healthy {
-                tools.append(DoctorCheck(id: "tool:\(id)", name: tool.name,
-                                         detail: issues.isEmpty ? "Its health check failed" : issueText(issues, tool: tool.name),
-                                         version: version(tool.version), status: .failed, toolID: id, issues: issues))
+                tools.append(
+                    DoctorCheck(
+                        id: "tool:\(id)", name: tool.name,
+                        detail: issues.isEmpty ? "Its health check failed" : issueText(issues, tool: tool.name),
+                        version: version(tool.version), status: .failed, toolID: id, issues: issues))
             } else if tool.isOff {
-                tools.append(DoctorCheck(id: "tool:\(id)", name: tool.name,
-                                         detail: "Off in " + (tool.disabledClients ?? []).map(clientName).joined(separator: ", "),
-                                         version: version(tool.version), status: .off, toolID: id))
+                tools.append(
+                    DoctorCheck(
+                        id: "tool:\(id)", name: tool.name,
+                        detail: "Off in " + (tool.disabledClients ?? []).map(clientName).joined(separator: ", "),
+                        version: version(tool.version), status: .off, toolID: id))
             } else {
-                tools.append(DoctorCheck(id: "tool:\(id)", name: tool.name, version: version(tool.version),
-                                         status: .passed, toolID: id))
+                tools.append(
+                    DoctorCheck(
+                        id: "tool:\(id)", name: tool.name, version: version(tool.version),
+                        status: .passed, toolID: id))
             }
         }
         // Problems for a tool the report doesn't list as installed still need a row.
         let orphans = Dictionary(grouping: report.problems.filter { !claimed.contains($0.toolID) }, by: \.toolID)
         for (id, issues) in orphans.sorted(by: { $0.key < $1.key }) where id != storeID {
             let name = report.tools.first { $0.id == id }?.name ?? id
-            tools.append(DoctorCheck(id: "tool:\(id)", name: name, detail: issueText(issues, tool: name),
-                                     status: .failed, toolID: id, issues: issues))
+            tools.append(
+                DoctorCheck(
+                    id: "tool:\(id)", name: name, detail: issueText(issues, tool: name),
+                    status: .failed, toolID: id, issues: issues))
         }
         var recording = report.advisories.enumerated().map { index, advisory in
             DoctorCheck(id: "note:\(index)", name: advisoryTitle(advisory), detail: advisory.description, status: .warning)
@@ -156,16 +170,19 @@ enum DoctorSummary {
         if let issues = orphans[storeID] {
             // The CLI's text for damaged limits is a path and a command; the button here does the same.
             let detail = issues.map {
-                $0.component == "limits" ? "The saved limits can't be read, so nothing is deleted automatically"
+                $0.component == "limits"
+                    ? "The saved limits can't be read, so nothing is deleted automatically"
                     : issueText([$0], tool: "Artifact store")
             }.joined(separator: "\n")
-            recording.append(DoctorCheck(id: "store", name: "Stored artifacts", detail: detail,
-                                         status: .warning, toolID: storeID, issues: issues))
+            recording.append(
+                DoctorCheck(
+                    id: "store", name: "Stored artifacts", detail: detail,
+                    status: .warning, toolID: storeID, issues: issues))
         }
         var sections = [
             DoctorSection(category: .clients, checks: ordered(clients)),
             DoctorSection(category: .runtimes, checks: ordered(runtimes)),
-            DoctorSection(category: .tools, checks: ordered(tools))
+            DoctorSection(category: .tools, checks: ordered(tools)),
         ]
         if !recording.isEmpty { sections.append(DoctorSection(category: .recording, checks: recording)) }
         return sections
@@ -177,12 +194,17 @@ enum DoctorSummary {
         let warnings = count(.warning, in: sections)
         func checks(_ category: DoctorCategory) -> [DoctorCheck] { sections.first { $0.category == category }?.checks ?? [] }
         if !failing.isEmpty {
-            return (.danger, "Needs repair", "\(failing.count) \(failing.count == 1 ? "tool needs" : "tools need") a repair",
-                    failing.map(\.name).joined(separator: ", "))
+            return (
+                .danger, "Needs repair", "\(failing.count) \(failing.count == 1 ? "tool needs" : "tools need") a repair",
+                failing.map(\.name).joined(separator: ", ")
+            )
         }
-        let clients = checks(.clients), runtimes = checks(.runtimes), tools = checks(.tools)
+        let clients = checks(.clients)
+        let runtimes = checks(.runtimes)
+        let tools = checks(.tools)
         let toolsOff = tools.filter { $0.status == .off }.count
-        let found = "\(clients.filter { $0.status == .passed }.count) of \(clients.count) clients · "
+        let found =
+            "\(clients.filter { $0.status == .passed }.count) of \(clients.count) clients · "
             + "\(runtimes.filter { $0.status == .passed }.count) of \(runtimes.count) runtimes · "
             + "\(tools.count - toolsOff) tools on" + (toolsOff > 0 ? ", \(toolsOff) off" : "")
         if warnings > 0 {
@@ -280,9 +302,10 @@ enum DiagnosticsRepair {
 
     /// A read-only look at what repairing one tool would change.
     static func preview(tool: String, name: String) -> CommandAction {
-        CommandAction(title: "Preview repairing \(name)",
-                      detail: "Lists what kedvio repair would change for \(name). Nothing is written.",
-                      arguments: ["repair", "--tool", tool, "--dry-run"], readOnly: true)
+        CommandAction(
+            title: "Preview repairing \(name)",
+            detail: "Lists what kedvio repair would change for \(name). Nothing is written.",
+            arguments: ["repair", "--tool", tool, "--dry-run"], readOnly: true)
     }
 }
 
@@ -473,14 +496,17 @@ struct DiagnosticsView: View {
     private var status: PageStatus {
         switch state.tab {
         case .doctor:
-            DiagnosticsState.pageStatus(running: state.doctorStatus == .running, hasData: state.report != nil,
-                                        failure: state.doctorFailure, checked: state.checkedAt)
+            DiagnosticsState.pageStatus(
+                running: state.doctorStatus == .running, hasData: state.report != nil,
+                failure: state.doctorFailure, checked: state.checkedAt)
         case .integrations:
-            DiagnosticsState.pageStatus(running: state.integrationsStatus == .running, hasData: state.integrations != nil,
-                                        failure: state.integrationsFailure, checked: state.integrationsAt)
+            DiagnosticsState.pageStatus(
+                running: state.integrationsStatus == .running, hasData: state.integrations != nil,
+                failure: state.integrationsFailure, checked: state.integrationsAt)
         case .benchmark:
-            DiagnosticsState.pageStatus(running: false, hasData: state.benchmark != nil && !state.benchmarkRunning,
-                                        failure: state.benchmarkFailure, checked: state.benchmark?.finished)
+            DiagnosticsState.pageStatus(
+                running: false, hasData: state.benchmark != nil && !state.benchmarkRunning,
+                failure: state.benchmarkFailure, checked: state.benchmark?.finished)
         }
     }
 
@@ -490,7 +516,15 @@ struct DiagnosticsView: View {
     }
 
     var body: some View {
-        KedvioPage(title: Self.title, subtitle: subtitle, status: failureStatus, inlineAction: AnyView(HStack(spacing: 10) { pageAction; tabs })) {
+        KedvioPage(
+            title: Self.title, subtitle: subtitle, status: failureStatus,
+            inlineAction: AnyView(
+                HStack(spacing: 10) {
+                    pageAction
+                    tabs
+                }),
+            refresh: { await state.appear() }
+        ) {
             EmptyView()
         } content: {
             Group {
@@ -519,23 +553,29 @@ struct DiagnosticsView: View {
     }
 
     private var tabs: some View {
-        SegmentedChoice(options: [("Doctor", DiagnosticsTab.doctor), ("Integrations", .integrations), ("Benchmark", .benchmark)],
-                        selection: $state.tab, compactFallback: true)
-            .accessibilityLabel("Diagnostics view")
+        SegmentedChoice(
+            options: [("Doctor", DiagnosticsTab.doctor), ("Integrations", .integrations), ("Benchmark", .benchmark)],
+            selection: $state.tab, compactFallback: true
+        )
+        .accessibilityLabel("Diagnostics view")
     }
 
     @ViewBuilder private var pageAction: some View {
         switch state.tab {
         case .doctor:
-            ContextToolRunButton(title: "Run checks", busy: state.doctorStatus == .running,
-                                 symbol: "stethoscope", busyTitle: "Checking…", prominent: state.report == nil) {
+            ContextToolRunButton(
+                title: "Run checks", busy: state.doctorStatus == .running,
+                symbol: "stethoscope", busyTitle: "Checking…", prominent: state.report == nil
+            ) {
                 Task { await state.runDoctor() }
             }
         case .integrations:
             RefreshButton(busy: state.integrationsStatus == .running) { Task { await state.readIntegrations() } }
         case .benchmark:
             if state.benchmark != nil {
-                ContextToolRunButton(title: "Run benchmark", busy: state.benchmarkRunning, symbol: "timer", prominent: false) { state.runBenchmark() }
+                ContextToolRunButton(title: "Run benchmark", busy: state.benchmarkRunning, symbol: "timer", prominent: false) {
+                    state.runBenchmark()
+                }
             }
         }
     }
@@ -545,8 +585,9 @@ struct DiagnosticsView: View {
         case .doctor:
             CommandChip(command: "doctor")
             if let tool = state.report.map({ DoctorSummary.sections($0) })?
-                .flatMap(\.checks).first(where: { $0.status == .failed })?.toolID {
-                CommandChip(command: "repair --tool \(tool) --dry-run")
+                .flatMap(\.checks).first(where: { $0.status == .failed })?.toolID
+            {
+                CommandChip(command: KedvioCLI.display(["repair", "--tool", tool, "--dry-run"]))
             }
             Spacer()
             FooterNote("Checks are read-only")
@@ -568,14 +609,15 @@ struct DiagnosticsView: View {
             let sections = DoctorSummary.sections(report)
             doctorFigures(sections)
             ForEach(sections) { section in
-                DoctorSectionCard(section: section, expanded: state.expanded.contains(section.category),
-                                  toggle: { state.toggle(section.category) },
-                                  fix: { DoctorFix.make(for: $0, catalogue: state.catalogue) },
-                                  catalogueFailure: state.catalogueFailure,
-                                  review: { state.review = $0 },
-                                  preview: { state.command = $0 },
-                                  openTools: openTools, openArtifacts: { open(.artifacts) },
-                                  openSavedOutputs: openSavedOutputs)
+                DoctorSectionCard(
+                    section: section, expanded: state.expanded.contains(section.category),
+                    toggle: { state.toggle(section.category) },
+                    fix: { DoctorFix.make(for: $0, catalogue: state.catalogue) },
+                    catalogueFailure: state.catalogueFailure,
+                    review: { state.review = $0 },
+                    preview: { state.command = $0 },
+                    openTools: openTools, openArtifacts: { open(.artifacts) },
+                    openSavedOutputs: openSavedOutputs)
             }
         } else if let failure = state.doctorFailure {
             ErrorCard("Couldn't run the checks", message: failure) { Task { await state.runDoctor() } }
@@ -639,9 +681,11 @@ struct DiagnosticsView: View {
         } else if let failure = state.benchmarkFailure {
             ErrorCard("Couldn't run the benchmark", message: failure) { state.runBenchmark() }
         } else {
-            ContextPlaceholder(title: "No benchmark yet",
-                               detail: "Times Kedvio's commands, hooks, folding and ledger on synthetic data. It takes about ten seconds and nothing leaves this Mac.",
-                               action: "Run benchmark", perform: state.runBenchmark)
+            ContextPlaceholder(
+                title: "No benchmark yet",
+                detail:
+                    "Times Kedvio's commands, hooks, folding and ledger on synthetic data. It takes about ten seconds and nothing leaves this Mac.",
+                action: "Run benchmark", perform: state.runBenchmark)
         }
     }
 }
@@ -724,11 +768,12 @@ private struct DoctorSectionCard: View {
     }
 
     private func row(_ check: DoctorCheck, first: Bool) -> some View {
-        DoctorCheckRow(check: check, first: first,
-                       fix: check.status == .failed || !check.issues.isEmpty ? fix(check) : nil,
-                       catalogueFailure: catalogueFailure,
-                       review: review, preview: preview, openTools: openTools, openArtifacts: openArtifacts,
-                       openSavedOutputs: openSavedOutputs)
+        DoctorCheckRow(
+            check: check, first: first,
+            fix: check.status == .failed || !check.issues.isEmpty ? fix(check) : nil,
+            catalogueFailure: catalogueFailure,
+            review: review, preview: preview, openTools: openTools, openArtifacts: openArtifacts,
+            openSavedOutputs: openSavedOutputs)
     }
 }
 

@@ -37,12 +37,15 @@ final class PackState: ContextRun<PackSelection> {
         let limit: Int
     }
 
-    @Published var workspace = ContextWorkspace.initial { didSet { if workspace != oldValue { forgetFailure() } } }
+    @Published var workspace = ContextWorkspace.initial { didSet { if workspace != oldValue { forget() } } }
     @Published var include = ""
     @Published var exclude = ""
     @Published var changedSince = ""
     @Published var maxTokens = "40000" {
-        didSet { let clean = digits(maxTokens); if clean != maxTokens { maxTokens = clean } }
+        didSet {
+            let clean = digits(maxTokens)
+            if clean != maxTokens { maxTokens = clean }
+        }
     }
     @Published var redact = true
     @Published var notice: ContextNotice?
@@ -61,8 +64,10 @@ final class PackState: ContextRun<PackSelection> {
 
     /// `pack <folder> --max-tokens N [--include p]… [--exclude p]… [--changed-since ref] [--no-redact]`.
     /// Patterns are comma-separated in the fields; each becomes its own flag.
-    nonisolated static func arguments(workspace: String, include: String, exclude: String, changedSince: String,
-                          maxTokens: String, redact: Bool) -> [String] {
+    nonisolated static func arguments(
+        workspace: String, include: String, exclude: String, changedSince: String,
+        maxTokens: String, redact: Bool
+    ) -> [String] {
         var args = ["pack", workspace, "--max-tokens", maxTokens]
         for pattern in patterns(include) { args += ["--include", pattern] }
         for pattern in patterns(exclude) { args += ["--exclude", pattern] }
@@ -99,8 +104,9 @@ final class PackState: ContextRun<PackSelection> {
 
     var arguments: [String] {
         // The CLI gets no shell, so `~` must be expanded here.
-        Self.arguments(workspace: (workspace.trimmed as NSString).expandingTildeInPath, include: include, exclude: exclude, changedSince: changedSince,
-                       maxTokens: maxTokens, redact: redact)
+        Self.arguments(
+            workspace: (workspace.trimmed as NSString).expandingTildeInPath, include: include, exclude: exclude, changedSince: changedSince,
+            maxTokens: maxTokens, redact: redact)
     }
 
     func preview() {
@@ -116,7 +122,8 @@ final class PackState: ContextRun<PackSelection> {
         let args = arguments
         launch { [weak self, executable] in
             do {
-                let selection = try await KedvioCLI.decode(PackSelection.self, args + ["--explain"], timeout: .heavy, executable: executable)
+                let selection = try await KedvioCLI.decode(
+                    PackSelection.self, args + ["--explain"], timeout: .heavy, executable: executable)
                 try Task.checkCancellation()
                 self?.previewed = args
                 return selection
@@ -184,11 +191,17 @@ struct PackView: View {
     private let fileLimit = 40
 
     var body: some View {
-        KedvioPage(title: "Context pack", subtitle: ContextPath.subtitle("Choose files and see their tokens before exporting", in: state.workspace, from: true),
-                   inlineAction: AnyView(
-                       ContextToolRunButton(title: state.load.value == nil ? "Preview selection" : "Preview again", busy: state.load.isLoading, disabled: !state.canRun, symbol: "shippingbox",
-                                            prominent: state.load.value == nil) { state.preview() }
-                   )) {
+        KedvioPage(
+            title: "Context pack",
+            subtitle: ContextPath.subtitle("Choose files and see their tokens before exporting", in: state.workspace, from: true),
+            inlineAction: AnyView(
+                ContextToolRunButton(
+                    title: state.load.value == nil ? "Preview selection" : "Preview again", busy: state.load.isLoading,
+                    disabled: !state.canRun, symbol: "shippingbox",
+                    prominent: state.load.value == nil
+                ) { state.preview() }
+            )
+        ) {
             EmptyView()
         } content: {
             // One column, like Outline: settings, then the selection. The whole page scrolls.
@@ -196,7 +209,11 @@ struct PackView: View {
             results
         } footer: {
             Label("Same in Terminal", systemImage: "terminal").foregroundStyle(KedvioTheme.inkTertiary)
-            CommandChip(command: KedvioCLI.display(PackState.arguments(workspace: ContextPath.footer(state.workspace), include: state.include, exclude: state.exclude, changedSince: state.changedSince, maxTokens: state.maxTokens, redact: state.redact)))
+            CommandChip(
+                command: KedvioCLI.display(
+                    PackState.arguments(
+                        workspace: ContextPath.footer(state.workspace), include: state.include, exclude: state.exclude,
+                        changedSince: state.changedSince, maxTokens: state.maxTokens, redact: state.redact)))
             Spacer()
             FooterNote("Preview is read-only; Save writes only the file you choose")
         }
@@ -214,7 +231,10 @@ struct PackView: View {
                     .frame(minWidth: 640)
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(alignment: .bottom, spacing: 8) { patternFields }
-                        HStack(alignment: .bottom, spacing: 8) { limitFields; Spacer(minLength: 0) }
+                        HStack(alignment: .bottom, spacing: 8) {
+                            limitFields
+                            Spacer(minLength: 0)
+                        }
                     }
                 }
                 Rectangle().fill(KedvioTheme.hairline).frame(height: 1)
@@ -246,19 +266,24 @@ struct PackView: View {
         VStack(alignment: .leading, spacing: KedvioTheme.Metric.gap) {
             switch state.load {
             case .idle:
-                ContextPlaceholder(title: "Nothing selected yet",
-                           detail: "Takes the files your include and exclude patterns match and estimates the tokens of each file and the bundle. Secrets are masked when Redact secrets is on. Copy or save only after you've seen it.",
-                           action: state.workspace.trimmed.isEmpty ? "Choose folder" : nil,
-                           perform: { choosePath(into: $state.workspace) },
-                           footnote: state.workspace.trimmed.isEmpty ? "Or paste a path in the Workspace field above" : state.canRun ? "Press ⌘↩ or Preview selection above" : "Set a token budget above to start")
+                ContextPlaceholder(
+                    title: "Nothing selected yet",
+                    detail:
+                        "Takes the files your include and exclude patterns match and estimates the tokens of each file and the bundle. Secrets are masked when Redact secrets is on. Copy or save only after you've seen it.",
+                    action: state.workspace.trimmed.isEmpty ? "Choose folder" : nil,
+                    perform: { choosePath(into: $state.workspace) },
+                    footnote: state.workspace.trimmed.isEmpty
+                        ? "Or paste a path in the Workspace field above"
+                        : state.canRun ? "Press ⌘↩ or Preview selection above" : "Set a token budget above to start")
             case .loading:
                 ContextToolProgress(label: "Selecting files…", cancel: state.cancel)
             case .failed(let message):
                 if let over = state.overBudget {
                     overBudgetCard(over)
                 } else {
-                    ContextPlaceholder(title: "Couldn't preview the pack", detail: message,
-                                       action: "Choose folder", perform: { choosePath(into: $state.workspace) })
+                    ContextPlaceholder(
+                        title: "Couldn't preview the pack", detail: message,
+                        action: "Choose folder", perform: { choosePath(into: $state.workspace) })
                 }
             case .loaded(let selection):
                 budgetCard(selection)
@@ -280,11 +305,15 @@ struct PackView: View {
                 Text("At least \(KedvioFormat.compact(over.estimated)) of \(KedvioFormat.compact(over.limit)) tokens")
                     .font(KedvioFont.metric)
                 ContextBudgetBar(value: covered, tint: KedvioTheme.warning)
-                Text("The budget covers at most \(covered.formatted(.percent.precision(.fractionLength(0)).locale(KedvioFormat.us))) of this selection")
-                    .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
-                Text("Kedvio stops counting once a selection passes the budget, so the full size may be larger. Narrow it with Include, set Changed since to a branch, or raise Max tokens.")
-                    .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    "The budget covers at most \(covered.formatted(.percent.precision(.fractionLength(0)).locale(KedvioFormat.us))) of this selection"
+                )
+                .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
+                Text(
+                    "Kedvio stops counting once a selection passes the budget, so the full size may be larger. Narrow it with Include, set Changed since to a branch, or raise Max tokens."
+                )
+                .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     let raised = PackState.raisedBudget(for: over.estimated)
                     Button("Raise to \(KedvioFormat.compact(raised)) tokens") {
@@ -312,8 +341,12 @@ struct PackView: View {
         // The budget leads the result; saving it is the page's one filled button.
         return KedvioCard("Token budget") {
             HStack(spacing: 8) {
-                Button { state.copy() } label: { Label("Copy", systemImage: "doc.on.doc") }
-                    .buttonStyle(.kedvioSecondarySmall)
+                Button {
+                    state.copy()
+                } label: {
+                    Label("Copy", systemImage: "doc.on.doc")
+                }
+                .buttonStyle(.kedvioSecondarySmall)
                 Button("Save pack") { state.save() }.buttonStyle(.kedvioPrimary).controlSize(.small)
             }
             .disabled(state.notice?.isWorking == true)
@@ -322,9 +355,11 @@ struct PackView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(KedvioFormat.compact(selection.estimatedBundleTokens))
                         .font(KedvioFont.metric).monospacedDigit().foregroundStyle(over ? KedvioTheme.warning : KedvioTheme.ink)
-                    Text("of \(KedvioFormat.compact(selection.maxTokens)) tokens · \(selection.files.count.usFormatted()) \(selection.files.count == 1 ? "file" : "files")"
-                         + (state.previewed.contains("--no-redact") ? "" : " · secrets masked"))
-                        .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
+                    Text(
+                        "of \(KedvioFormat.compact(selection.maxTokens)) tokens · \(selection.files.count.usFormatted()) \(selection.files.count == 1 ? "file" : "files")"
+                            + (state.previewed.contains("--no-redact") ? "" : " · secrets masked")
+                    )
+                    .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
                 }
                 ContextBudgetBar(value: share, tint: over ? KedvioTheme.warning : KedvioTheme.dataMid)
                 if left > 0 {
@@ -345,8 +380,9 @@ struct PackView: View {
         let truncated = total > fileLimit
         let folder = PackSelection.sharedFolder(selection.files.map(\.path))
         return KedvioCard("Included files", flush: true) {
-            Text((truncated ? "\(fileLimit) of \(total.usFormatted())" : "\(total.usFormatted()) \(total == 1 ? "file" : "files")")
-                 + (folder.isEmpty ? "" : " in \(folder)"))
+            Text(
+                (truncated ? "\(fileLimit) of \(total.usFormatted())" : "\(total.usFormatted()) \(total == 1 ? "file" : "files")")
+                    + (folder.isEmpty ? "" : " in \(folder)"))
         } content: {
             LazyVStack(spacing: 0) {
                 ForEach(Array(selection.files.prefix(fileLimit).enumerated()), id: \.element.id) { index, file in
@@ -354,9 +390,13 @@ struct PackView: View {
                         Text(file.path.dropFirst(folder.count)).help(file.path).font(KedvioFont.mono).lineLimit(1).truncationMode(.head)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if file.mode != "full" { Text(file.mode).font(KedvioFont.footnote).foregroundStyle(KedvioTheme.inkTertiary) }
-                        ShareBar(value: Double(file.estimatedContentTokens) / Double(max(selection.files.map(\.estimatedContentTokens).max() ?? 1, 1)), height: 4)
-                            .frame(width: ContextMetric.rankBar)
-                        Text(KedvioFormat.compact(file.estimatedContentTokens) + " tokens").font(KedvioFont.body.monospacedDigit()).foregroundStyle(KedvioTheme.inkSecondary)
+                        ShareBar(
+                            value: Double(file.estimatedContentTokens)
+                                / Double(max(selection.files.map(\.estimatedContentTokens).max() ?? 1, 1)), height: 4
+                        )
+                        .frame(width: ContextMetric.rankBar)
+                        Text(KedvioFormat.compact(file.estimatedContentTokens) + " tokens").font(KedvioFont.body.monospacedDigit())
+                            .foregroundStyle(KedvioTheme.inkSecondary)
                     }
                 }
                 if truncated {

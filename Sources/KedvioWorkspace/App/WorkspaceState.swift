@@ -50,7 +50,8 @@ final class WorkspaceState: ObservableObject {
             guard let self, result == .OK, let selected = panel.url else { return }
             let executable = selected.resolvingSymlinksInPath()
             guard (try? executable.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
-                  FileManager.default.isExecutableFile(atPath: executable.path) else {
+                FileManager.default.isExecutableFile(atPath: executable.path)
+            else {
                 self.invalidClientExecutable = true
                 return
             }
@@ -67,9 +68,9 @@ final class WorkspaceState: ObservableObject {
         defer { updatingCLI = false }
         // It may have been updated in a terminal since the button was drawn.
         await refresh()
-        guard !loading, newerCLI != nil, let version = cliVersion else { return }
+        guard !loading, newerCLI != nil else { return }
         do {
-            try await Task.detached(priority: .userInitiated) { try CLIInstaller.update(replacing: version) }.value
+            try await Task.detached(priority: .userInitiated) { try CLIInstaller.update() }.value
             updateCLIIssue = nil
             await refresh()
         } catch {
@@ -105,9 +106,10 @@ final class WorkspaceState: ObservableObject {
             if case CoreCatalogue.Failure.missingCLI = error { missingCLI = true } else { missingCLI = false }
         }
         // Read even when the catalogue failed: a CLI too old to answer is the one that needs the update.
-        cliVersion = missingCLI ? nil : (try? await KedvioCLI.text(["--version"], timeout: .read)).map(Self.versionNumber)
+        let line = missingCLI ? nil : try? await KedvioCLI.text(["--version"], timeout: .read)
+        cliVersion = line.map(Self.versionNumber)
         let own = CLIInstaller.bundled != nil && (try? CoreCatalogue.resolveExecutable()).map { CLIInstaller.canUpdate($0) } == true
-        newerCLI = CLIInstaller.newer(than: cliVersion, bundled: CLIInstaller.bundledVersion, own: own)
+        newerCLI = CLIInstaller.newer(than: line.flatMap(CLIInstaller.version(in:)), bundled: CLIInstaller.bundledVersion, own: own)
         loading = false
         if refreshAgain {
             refreshAgain = false

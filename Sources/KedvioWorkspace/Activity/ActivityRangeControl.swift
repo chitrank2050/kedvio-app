@@ -52,8 +52,8 @@ struct ActivityRangeControl: View {
 
 /// The first row of every page that follows the 7/30-day range (the Activity pages and Tools): what
 /// the page shows and its dates on the left, refresh and the range on the right.
-// The controls sit in the row rather than over it, so the row is as tall as they are and the gap
-// below it matches the gap between cards.
+/// The controls sit in the row rather than over it, so the row is as tall as they are and the gap
+/// below it matches the gap between cards.
 struct RangeRow<Leading: View, Refresh: View>: View {
     /// Ends in a comma, which leads into the dates.
     let blurb: String
@@ -68,7 +68,8 @@ struct RangeRow<Leading: View, Refresh: View>: View {
                 leading
                 if let first = report?.days.first, let last = report?.days.last {
                     let dateStyle = Date.FormatStyle.dateTime.month(.abbreviated).day()
-                    Text(blurb + " ") + Text(first.date.formatted(dateStyle) + " – " + last.date.formatted(dateStyle))
+                    Text(blurb + " ")
+                        + Text(first.date.formatted(dateStyle) + " – " + last.date.formatted(dateStyle))
                         .foregroundColor(KedvioTheme.ink).fontWeight(.medium)
                 } else {
                     // With no report yet it ends at the sentence.

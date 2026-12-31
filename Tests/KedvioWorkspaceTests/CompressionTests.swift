@@ -1,8 +1,9 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
-@Suite struct CompressionTests {
+@Suite @MainActor struct CompressionTests {
     private let calendar = Calendar.current
 
     private func day(_ offset: Int) -> Date {
@@ -10,9 +11,10 @@ import Testing
     }
 
     private func fold(_ tool: String, on offset: Int, input: Int, output: Int, failedOpen: Bool = false) -> RecordedEvent {
-        RecordedEvent(timestamp: day(offset).addingTimeInterval(3_600), client: "codex", source: "fold", tool: tool,
-                      inputBytes: input, measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: output,
-                      failedOpen: failedOpen)
+        RecordedEvent(
+            timestamp: day(offset).addingTimeInterval(3_600), client: "codex", source: "fold", tool: tool,
+            inputBytes: input, measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: output,
+            failedOpen: failedOpen)
     }
 
     private func dateText(_ offset: Int) -> String {
@@ -23,13 +25,13 @@ import Testing
     /// RTK's summary as the CLI reports it: an all-time total plus its daily ledger.
     private func rtk() throws -> DashboardTotals.RTK {
         let json = """
-        {"status": "available", "total_commands": 900, "estimated_tokens_saved": 12000000,
-         "estimated_input_tokens": 15000000, "estimated_output_tokens": 3000000,
-         "daily": [
-           {"date": "\(dateText(0))", "commands": 4, "input_tokens": 1000, "output_tokens": 200, "saved_tokens": 800},
-           {"date": "\(dateText(-30))", "commands": 50, "input_tokens": 90000, "output_tokens": 1000, "saved_tokens": 89000}
-         ]}
-        """
+            {"status": "available", "total_commands": 900, "estimated_tokens_saved": 12000000,
+             "estimated_input_tokens": 15000000, "estimated_output_tokens": 3000000,
+             "daily": [
+               {"date": "\(dateText(0))", "commands": 4, "input_tokens": 1000, "output_tokens": 200, "saved_tokens": 800},
+               {"date": "\(dateText(-30))", "commands": 50, "input_tokens": 90000, "output_tokens": 1000, "saved_tokens": 89000}
+             ]}
+            """
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         return try decoder.decode(DashboardTotals.RTK.self, from: Data(json.utf8))
@@ -100,11 +102,13 @@ import Testing
         let range = (-6...0).map(day)
         var summary = try rtk()
         summary.daily = nil
-        var inRange = RecordedEvent(timestamp: day(0), client: nil, source: RecordedEvent.rtkCommandSource, tool: nil,
-                                    inputBytes: 0, measuredInputTokens: 500, measuredOutputTokens: 100, outputBytes: 0)
+        var inRange = RecordedEvent(
+            timestamp: day(0), client: nil, source: RecordedEvent.rtkCommandSource, tool: nil,
+            inputBytes: 0, measuredInputTokens: 500, measuredOutputTokens: 100, outputBytes: 0)
         inRange.rtkSavedTokens = 400
-        var old = RecordedEvent(timestamp: day(-40), client: nil, source: RecordedEvent.rtkCommandSource, tool: nil,
-                            inputBytes: 0, measuredInputTokens: 9_000, measuredOutputTokens: 0, outputBytes: 0)
+        var old = RecordedEvent(
+            timestamp: day(-40), client: nil, source: RecordedEvent.rtkCommandSource, tool: nil,
+            inputBytes: 0, measuredInputTokens: 9_000, measuredOutputTokens: 0, outputBytes: 0)
         old.rtkSavedTokens = 9_000
         let lines = CompressionBreakdown.lines(records: [], rtk: summary, commands: [inRange, old], range: range)
         #expect(lines.count == 1)

@@ -26,10 +26,11 @@ enum AppearanceChoice: String, CaseIterable {
     }
 
     @MainActor func apply() {
-        NSApp.appearance = switch self {
-        case .system: nil
-        case .light: NSAppearance(named: .aqua)
-        case .dark: NSAppearance(named: .darkAqua)
-        }
+        NSApp.appearance =
+            switch self {
+            case .system: nil
+            case .light: NSAppearance(named: .aqua)
+            case .dark: NSAppearance(named: .darkAqua)
+            }
     }
 }

@@ -32,11 +32,12 @@ struct ActivityReport {
             let formatter = ISO8601DateFormatter()
             formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
             func read(from start: Date, through end: Date) throws -> ReportPayload {
-                let output = try CoreCatalogue.run([
-                    "savings", "--json",
-                    "--since", formatter.string(from: start),
-                    "--until", formatter.string(from: end)
-                ], executable: executable, timeout: .read)
+                let output = try CoreCatalogue.run(
+                    [
+                        "savings", "--json",
+                        "--since", formatter.string(from: start),
+                        "--until", formatter.string(from: end),
+                    ], executable: executable, timeout: .read)
                 let decoder = JSONDecoder()
                 decoder.keyDecodingStrategy = .convertFromSnakeCase
                 let result = try decoder.decode(ReportPayload.self, from: output)
@@ -53,8 +54,9 @@ struct ActivityReport {
             let history = try? ActivitySources.readEvents(since: start, until: checkedAt, decoder: decoder)
             if let history, history.skipped > 0 {
                 // The CLI stops at a damaged line, or adds up an impossible size. The app reads around both.
-                return mended(events: history.events.filter { !$0.isToolCall }, toolCalls: history.events.filter(\.isToolCall),
-                              skipped: history.skipped, days: dayCount, checkedAt: checkedAt)
+                return mended(
+                    events: history.events.filter { !$0.isToolCall }, toolCalls: history.events.filter(\.isToolCall),
+                    skipped: history.skipped, days: dayCount, checkedAt: checkedAt)
             }
             let period = try read(from: start, through: checkedAt)
             let ledger = history?.events ?? (period.ledgerStatus == "missing" ? [] : nil)
@@ -71,21 +73,24 @@ struct ActivityReport {
             }
             let days = try ((1 - dayCount)...0).map { offset in
                 guard let start = calendar.date(byAdding: .day, value: offset, to: today),
-                      let next = calendar.date(byAdding: .day, value: 1, to: start) else {
+                    let next = calendar.date(byAdding: .day, value: 1, to: start)
+                else {
                     throw CoreCatalogue.Failure.unavailable
                 }
                 if let groups { return ActivityDay(date: start, records: groups[start] ?? []) }
                 let result = try read(from: start, through: min(checkedAt, next.addingTimeInterval(-0.001)))
-                return ActivityDay(date: start, events: result.eventCount,
-                                   estimatedTokens: result.eventCount > 0 ? result.estimatedTokensSaved.map { min($0, 1 << 50) } : nil,
-                                   // A day the CLI added up from damaged sizes; capped so that the range can't overflow.
-                                   inputBytes: result.inputBytes.map { min($0, 1 << 50) },
-                                   outputBytes: result.outputBytes.map { min($0, 1 << 50) })
+                return ActivityDay(
+                    date: start, events: result.eventCount,
+                    estimatedTokens: result.eventCount > 0 ? result.estimatedTokensSaved.map { min($0, 1 << 50) } : nil,
+                    // A day the CLI added up from damaged sizes; capped so that the range can't overflow.
+                    inputBytes: result.inputBytes.map { min($0, 1 << 50) },
+                    outputBytes: result.outputBytes.map { min($0, 1 << 50) })
             }
-            return ActivityReport(days: days, checkedAt: checkedAt, eventCount: period.eventCount,
-                                  estimatedTokens: period.eventCount > 0 ? period.estimatedTokensSaved : nil,
-                                  ledgerMissing: ledgerMissing, recordedEvents: events, toolCalls: toolCalls,
-                                  skippedLines: history?.skipped ?? 0)
+            return ActivityReport(
+                days: days, checkedAt: checkedAt, eventCount: period.eventCount,
+                estimatedTokens: period.eventCount > 0 ? period.estimatedTokensSaved : nil,
+                ledgerMissing: ledgerMissing, recordedEvents: events, toolCalls: toolCalls,
+                skippedLines: history?.skipped ?? 0)
         }.value
     }
 
@@ -97,8 +102,9 @@ struct ActivityReport {
         let days = ((1 - count)...0).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
             .map { ActivityDay(date: $0, records: groups[$0] ?? []) }
         let tokens = ActivityDay(date: today, records: events).estimatedTokens
-        return Self(days: days, checkedAt: checkedAt, eventCount: events.count, estimatedTokens: tokens,
-                    recordedEvents: events, toolCalls: toolCalls, skippedLines: skipped)
+        return Self(
+            days: days, checkedAt: checkedAt, eventCount: events.count, estimatedTokens: tokens,
+            recordedEvents: events, toolCalls: toolCalls, skippedLines: skipped)
     }
 
     private struct ReportPayload: Decodable {
@@ -130,7 +136,8 @@ extension ActivityReport {
     func detail(of day: ActivityDay, rtk: [Date: Int]) -> String {
         let saved = saved(on: day, rtk: rtk)
         guard day.events > 0 || saved != nil else { return "No observations" }
-        let savings = saved.map { "\($0.usFormatted()) tokens saved" + ((rtk[day.date] ?? 0) > 0 ? " incl. RTK estimate" : "") }
+        let savings =
+            saved.map { "\($0.usFormatted()) tokens saved" + ((rtk[day.date] ?? 0) > 0 ? " incl. RTK estimate" : "") }
             ?? "Estimate unavailable"
         return "\(savings) · \(day.events.usFormatted()) \(day.events == 1 ? "event" : "events")"
     }
@@ -143,7 +150,7 @@ extension ActivityDay {
         let output = compressed.reduce(0) { $0 + $1.outputBytes }
         let measuredIn = records.compactMap(\.measuredInputTokens)
         let measuredOut = records.compactMap(\.measuredOutputTokens)
-        let difference = measuredIn.reduce(0,+) - measuredOut.reduce(0,+)
+        let difference = measuredIn.reduce(0, +) - measuredOut.reduce(0, +)
         let estimate: Int?
         if !measuredIn.isEmpty, !measuredOut.isEmpty, difference >= 0 {
             estimate = difference

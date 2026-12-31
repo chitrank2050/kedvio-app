@@ -6,7 +6,10 @@ struct WrappingRow: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
-        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var line: CGFloat = 0
+        var widest: CGFloat = 0
         for subview in subviews {
             let size = subview.sizeThatFits(.unspecified)
             if x > 0, x + size.width > width {
@@ -22,7 +25,9 @@ struct WrappingRow: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
+        var x = bounds.minX
+        var y = bounds.minY
+        var line: CGFloat = 0
         for subview in subviews {
             let size = subview.sizeThatFits(.unspecified)
             if x > bounds.minX, x + size.width > bounds.maxX {
@@ -98,8 +103,9 @@ struct EqualTilesLayout: Layout {
                 let index = start + column
                 guard index < subviews.count else { break }
                 let x = bounds.minX + CGFloat(column) * (tileWidth + spacing)
-                subviews[index].place(at: CGPoint(x: x, y: y), anchor: .topLeading,
-                                      proposal: ProposedViewSize(width: tileWidth, height: height))
+                subviews[index].place(
+                    at: CGPoint(x: x, y: y), anchor: .topLeading,
+                    proposal: ProposedViewSize(width: tileWidth, height: height))
             }
             y += height + spacing
         }
@@ -152,14 +158,16 @@ private struct PairLayout: Layout {
             let height = heights.max() ?? 0
             for (index, subview) in subviews.enumerated() {
                 let x = bounds.minX + CGFloat(index) * (column + spacing)
-                subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
-                              proposal: ProposedViewSize(width: column, height: height))
+                subview.place(
+                    at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
+                    proposal: ProposedViewSize(width: column, height: height))
             }
         } else {
             var y = bounds.minY
             for (index, subview) in subviews.enumerated() {
-                subview.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
-                              proposal: ProposedViewSize(width: bounds.width, height: heights[index]))
+                subview.place(
+                    at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
+                    proposal: ProposedViewSize(width: bounds.width, height: heights[index]))
                 y += heights[index] + spacing
             }
         }
@@ -177,8 +185,9 @@ struct SteadyStack: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for subview in subviews {
-            subview.place(at: bounds.origin, anchor: .topLeading,
-                          proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+            subview.place(
+                at: bounds.origin, anchor: .topLeading,
+                proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
         }
     }
 }

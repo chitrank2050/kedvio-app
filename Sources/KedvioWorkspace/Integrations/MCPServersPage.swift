@@ -22,7 +22,8 @@ struct MCPEntry: Decodable, Hashable {
 
 /// What the page says about one server in one client.
 enum MCPServerState: Equatable {
-    case active, disabled, missing, invalid, notInstalled, other(String)
+    case active, disabled, missing, invalid, notInstalled
+    case other(String)
 
     init(_ status: String) {
         switch status.lowercased().replacingOccurrences(of: " ", with: "_") {
@@ -86,8 +87,9 @@ enum MCPCatalogue {
             .map(\.element)
         return ranked.map { client in
             let rows = managed.filter { $0.client == client }
-            return MCPClientGroup(id: client, name: clientName(rows.first?.clientName ?? client),
-                                  servers: rows.filter(\.isInstalled), available: rows.filter { !$0.isInstalled })
+            return MCPClientGroup(
+                id: client, name: clientName(rows.first?.clientName ?? client),
+                servers: rows.filter(\.isInstalled), available: rows.filter { !$0.isInstalled })
         }
     }
 
@@ -133,8 +135,10 @@ enum MCPCatalogue {
     /// The request for `operation` on `tool` (nil for client-wide operations) in `client`.
     /// Connect and disconnect have reviewed plan actions; the CLI has no plan for the rest, so they
     /// run through `CommandSheet` with the exact command and a confirm button.
-    static func request(_ operation: Operation, client: String, clientName: String,
-                        tool: String? = nil, toolName: String? = nil) -> Request {
+    static func request(
+        _ operation: Operation, client: String, clientName: String,
+        tool: String? = nil, toolName: String? = nil
+    ) -> Request {
         let server = toolName ?? tool ?? ""
         let target = tool ?? ""
         switch operation {
@@ -143,40 +147,48 @@ enum MCPCatalogue {
         case .disconnect:
             return .review(MCPChange(action: .disconnect, client: client, clientName: clientName))
         case .enable:
-            return .command(CommandAction(
-                title: "Enable \(server) in \(clientName)",
-                detail: "\(clientName) loads this server's tools again in new sessions.",
-                arguments: ["mcp", "enable", target, "--client", client], confirmTitle: "Enable"))
+            return .command(
+                CommandAction(
+                    title: "Enable \(server) in \(clientName)",
+                    detail: "\(clientName) loads this server's tools again in new sessions.",
+                    arguments: ["mcp", "enable", target, "--client", client], confirmTitle: "Enable"))
         case .disable:
-            return .command(CommandAction(
-                title: "Disable \(server) in \(clientName)",
-                detail: "The server stays installed; \(clientName) stops loading its tools, which saves context tokens.",
-                arguments: ["mcp", "disable", target, "--client", client], confirmTitle: "Disable"))
+            return .command(
+                CommandAction(
+                    title: "Disable \(server) in \(clientName)",
+                    detail: "The server stays installed; \(clientName) stops loading its tools, which saves context tokens.",
+                    arguments: ["mcp", "disable", target, "--client", client], confirmTitle: "Disable"))
         case .restore:
-            return .command(CommandAction(
-                title: "Restore \(server) in \(clientName)",
-                detail: "Adds the server back to \(clientName)'s configuration from Kedvio's receipt.",
-                arguments: ["mcp", "enable", target, "--client", client], confirmTitle: "Restore"))
+            return .command(
+                CommandAction(
+                    title: "Restore \(server) in \(clientName)",
+                    detail: "Adds the server back to \(clientName)'s configuration from Kedvio's receipt.",
+                    arguments: ["mcp", "enable", target, "--client", client], confirmTitle: "Restore"))
         case .keepOff:
-            return .command(CommandAction(
-                title: "Keep \(server) off in \(clientName)",
-                detail: "Records that the server is off on purpose, so doctor and repair leave it alone.",
-                arguments: ["mcp", "disable", target, "--client", client], confirmTitle: "Keep off"))
+            return .command(
+                CommandAction(
+                    title: "Keep \(server) off in \(clientName)",
+                    detail: "Records that the server is off on purpose, so doctor and repair leave it alone.",
+                    arguments: ["mcp", "disable", target, "--client", client], confirmTitle: "Keep off"))
         case .check:
-            return .command(CommandAction(
-                title: "Check \(server)",
-                detail: "Starts the configured \(server) command for \(clientName) and reports whether it answers. Nothing is changed.",
-                arguments: ["mcp", "check", target, "--client", client], readOnly: true))
+            return .command(
+                CommandAction(
+                    title: "Check \(server)",
+                    detail: "Starts the configured \(server) command for \(clientName) and reports whether it answers. Nothing is changed.",
+                    arguments: ["mcp", "check", target, "--client", client], readOnly: true))
         case .compact:
-            return .command(CommandAction(
-                title: "Compact schemas in \(clientName)",
-                detail: "Shortens the tool metadata embedded in \(clientName)'s JSON config so sessions start with fewer tokens. The original is backed up first.",
-                arguments: ["mcp", "compact", "--client", client], confirmTitle: "Compact"))
+            return .command(
+                CommandAction(
+                    title: "Compact schemas in \(clientName)",
+                    detail:
+                        "Shortens the tool metadata embedded in \(clientName)'s JSON config so sessions start with fewer tokens. The original is backed up first.",
+                    arguments: ["mcp", "compact", "--client", client], confirmTitle: "Compact"))
         case .uncompact:
-            return .command(CommandAction(
-                title: "Restore schemas in \(clientName)",
-                detail: "Puts back the original tool schemas from Kedvio's backup.",
-                arguments: ["mcp", "uncompact", "--client", client], confirmTitle: "Restore"))
+            return .command(
+                CommandAction(
+                    title: "Restore schemas in \(clientName)",
+                    detail: "Puts back the original tool schemas from Kedvio's backup.",
+                    arguments: ["mcp", "uncompact", "--client", client], confirmTitle: "Restore"))
         }
     }
 
@@ -194,8 +206,9 @@ enum MCPCatalogue {
     static func recording(_ on: Bool, client: String, clientName: String) -> CommandAction {
         CommandAction(
             title: on ? "Record MCP calls in \(clientName)" : "Stop recording MCP calls in \(clientName)",
-            detail: on ? "Adds a hook to \(clientName) that records each MCP call's server, tool, response size and time. Never the arguments or the response."
-                       : "Removes the recording hook from \(clientName). Calls already recorded stay on this Mac.",
+            detail: on
+                ? "Adds a hook to \(clientName) that records each MCP call's server, tool, response size and time. Never the arguments or the response."
+                : "Removes the recording hook from \(clientName). Calls already recorded stay on this Mac.",
             arguments: ["metrics", "tool-calls", on ? "enable" : "disable", "--client", client],
             confirmTitle: on ? "Turn on" : "Turn off")
     }
@@ -240,8 +253,10 @@ final class MCPState: ObservableObject {
     private let read: @Sendable () async throws -> [MCPEntry]
     private let readRecording: @Sendable () async throws -> String
 
-    init(read: @escaping @Sendable () async throws -> [MCPEntry] = MCPState.readCLI,
-         recording: @escaping @Sendable () async throws -> String = { "" }) {
+    init(
+        read: @escaping @Sendable () async throws -> [MCPEntry] = MCPState.readCLI,
+        recording: @escaping @Sendable () async throws -> String = { "" }
+    ) {
         self.read = read
         readRecording = recording
     }
@@ -422,9 +437,14 @@ struct MCPServersView: View {
         let on = clients.filter { recording[$0.coreID] == true }
         let figures = figures ?? [:]
         let total = figures.values.reduce(into: MCPCallFigures()) {
-            $0.calls += $1.calls; $0.bytes += $1.bytes; $0.failed += $1.failed; $0.slowestMs = max($0.slowestMs, $1.slowestMs)
+            $0.calls += $1.calls
+            $0.bytes += $1.bytes
+            $0.failed += $1.failed
+            $0.slowestMs = max($0.slowestMs, $1.slowestMs)
         }
-        let detail = on.isEmpty ? "Not recorded yet"
+        let detail =
+            on.isEmpty
+            ? "Not recorded yet"
             : "Recording in " + on.map(\.rawValue).formatted(.list(type: .and)) + (total.calls == 0 ? " · no calls in this range" : "")
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: KedvioTheme.Space.m) {
@@ -443,10 +463,12 @@ struct MCPServersView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("~" + KedvioFormat.compact(total.tokens)).font(KedvioFont.metric).foregroundStyle(KedvioTheme.ink)
                         Text("Tokens added by responses").font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
-                        Text("\(total.calls.usFormatted()) \(total.calls == 1 ? "call" : "calls") · \(total.failed.usFormatted()) failed"
-                             + (total.slowestMs > 0 ? " · slowest \(EventHistoryTable.duration(total.slowestMs))" : ""))
-                            .font(KedvioFont.footnote).foregroundStyle(total.failed > 0 ? KedvioTheme.warning : KedvioTheme.inkTertiary)
-                            .padding(.top, 2)
+                        Text(
+                            "\(total.calls.usFormatted()) \(total.calls == 1 ? "call" : "calls") · \(total.failed.usFormatted()) failed"
+                                + (total.slowestMs > 0 ? " · slowest \(EventHistoryTable.duration(total.slowestMs))" : "")
+                        )
+                        .font(KedvioFont.footnote).foregroundStyle(total.failed > 0 ? KedvioTheme.warning : KedvioTheme.inkTertiary)
+                        .padding(.top, 2)
                     }
                     .fixedSize()
                     VStack(spacing: 12) {
@@ -458,9 +480,11 @@ struct MCPServersView: View {
                 }
                 .monospacedDigit()
             } else {
-                Text("Every MCP response lands in the agent's context. Recording keeps each call's server, tool, size and time, never what was sent or returned.")
-                    .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+                Text(
+                    "Every MCP response lands in the agent's context. Recording keeps each call's server, tool, size and time, never what was sent or returned."
+                )
+                .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
             }
             ForEach(clients) { client in
                 CardRule()
@@ -500,12 +524,15 @@ struct MCPServersView: View {
     // MARK: Servers table
 
     private func schemasMenu(_ entries: [MCPEntry]) -> some View {
-        let groups = MCPCatalogue.groups(entries).filter { !$0.servers.isEmpty }
+        // Codex keeps its servers in TOML, which holds no schemas to shrink.
+        let groups = MCPCatalogue.groups(entries).filter { !$0.servers.isEmpty && $0.id != Client.codex.coreID }
         return Menu {
             ForEach(groups) { group in
                 Section(group.name) {
                     Button("Compact schemas…") { state.open(MCPCatalogue.request(.compact, client: group.id, clientName: group.name)) }
-                    Button("Restore original schemas…") { state.open(MCPCatalogue.request(.uncompact, client: group.id, clientName: group.name)) }
+                    Button("Restore original schemas…") {
+                        state.open(MCPCatalogue.request(.uncompact, client: group.id, clientName: group.name))
+                    }
                 }
             }
         } label: {
@@ -516,6 +543,7 @@ struct MCPServersView: View {
         }
         .menuStyle(.button).buttonStyle(.kedvioGhostSmall).menuIndicator(.hidden).fixedSize()
         .help("Shrink or restore the tool metadata a client's config embeds")
+        .opacity(groups.isEmpty ? 0 : 1).disabled(groups.isEmpty).accessibilityHidden(groups.isEmpty)
     }
 
     private func clientWidth(_ layout: KedvioTheme.Layout.Width) -> CGFloat { layout == .wide ? 92 : 32 }
@@ -529,7 +557,11 @@ struct MCPServersView: View {
                     Text("Server").frame(maxWidth: .infinity, alignment: .leading)
                     ForEach(Client.allCases) { client in
                         Group {
-                            if layout == .wide { Text(client.rawValue) } else { ClientIcon(name: client.rawValue, size: 16).help(client.rawValue) }
+                            if layout == .wide {
+                                Text(client.rawValue)
+                            } else {
+                                ClientIcon(name: client.rawValue, size: 16).help(client.rawValue)
+                            }
                         }
                         .frame(width: clientWidth(layout))
                     }
@@ -548,11 +580,13 @@ struct MCPServersView: View {
             }
             if layout != .compact, !counted || servers.contains(where: { figures?[$0.tool.lowercased()] == nil }) {
                 divider()
-                Text(state.recording?.values.contains(true) == true
-                     ? "A dash means no recorded calls in this range. OpenCode has no recording hook yet."
-                     : "Calls and cost appear once recording is on. OpenCode has no recording hook yet.")
-                    .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
-                    .padding(.horizontal, inset).frame(minHeight: KedvioTheme.Metric.row)
+                Text(
+                    state.recording?.values.contains(true) == true
+                        ? "A dash means no recorded calls in this range. OpenCode has no recording hook yet."
+                        : "Calls and cost appear once recording is on. OpenCode has no recording hook yet."
+                )
+                .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
+                .padding(.horizontal, inset).frame(minHeight: KedvioTheme.Metric.row)
             }
         }
         .monospacedDigit()
@@ -563,8 +597,10 @@ struct MCPServersView: View {
             .padding(.leading, indent > 0 ? inset + indent : 0).accessibilityHidden(true)
     }
 
-    private func row(_ server: (tool: String, name: String, entries: [MCPEntry]), _ figures: MCPCallFigures?,
-                     layout: KedvioTheme.Layout.Width, counted: Bool) -> some View {
+    private func row(
+        _ server: (tool: String, name: String, entries: [MCPEntry]), _ figures: MCPCallFigures?,
+        layout: KedvioTheme.Layout.Width, counted: Bool
+    ) -> some View {
         let isOpen = open.ids.contains(server.tool)
         let isOff = !server.entries.contains { MCPServerState($0.status) == .active }
         let tool = workspace.catalogue.first { $0.id == server.tool }
@@ -620,7 +656,9 @@ struct MCPServersView: View {
                     ClientIcon(name: name, size: 16)
                     Text(name).font(KedvioFont.body).foregroundStyle(KedvioTheme.inkSecondary).frame(width: 92, alignment: .leading)
                     Text(serverState == .active ? "On" : serverState == .disabled ? "Off" : serverState.word).font(KedvioFont.caption)
-                        .foregroundStyle(serverState.dot == .warning ? KedvioTheme.warning : serverState.dot == .failed ? KedvioTheme.danger : KedvioTheme.inkTertiary)
+                        .foregroundStyle(
+                            serverState.dot == .warning
+                                ? KedvioTheme.warning : serverState.dot == .failed ? KedvioTheme.danger : KedvioTheme.inkTertiary)
                     Spacer(minLength: 8)
                     actions(entry, client: entry.client, clientName: name, serverState: serverState)
                 }
@@ -651,7 +689,10 @@ struct MCPServersView: View {
             } else if let operation = MCPCatalogue.primaryOperation(for: serverState) {
                 Button(operation == .disable ? "Turn off" : "Turn on") { state.open(request(operation)) }
                     .buttonStyle(.kedvioSecondarySmall)
-                    .help(operation == .disable ? "Stop \(clientName) loading this server's tools" : "Load this server's tools again in \(clientName)")
+                    .help(
+                        operation == .disable
+                            ? "Stop \(clientName) loading this server's tools" : "Load this server's tools again in \(clientName)"
+                    )
                     .accessibilityLabel("\(operation == .disable ? "Turn off" : "Turn on") \(entry.toolName) in \(clientName)")
             }
         }
@@ -681,8 +722,11 @@ struct MCPServersView: View {
                 HStack(spacing: KedvioTheme.Space.m) {
                     ClientIcon(name: row.name, size: 20)
                     Text(row.name).font(KedvioFont.bodyMedium).foregroundStyle(KedvioTheme.ink)
-                    Text(row.entry.map { MCPServerState($0.status) == .active ? "Connected" : MCPServerState($0.status).word } ?? "Not connected")
-                        .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
+                    Text(
+                        row.entry.map { MCPServerState($0.status) == .active ? "Connected" : MCPServerState($0.status).word }
+                            ?? "Not connected"
+                    )
+                    .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
                     Spacer(minLength: 8)
                     if row.entry != nil {
                         Button("Disconnect") {
@@ -708,17 +752,6 @@ struct MCPServersView: View {
         guard let folder = PathPicker.choose(directory: true) else { return }
         state.open(MCPCatalogue.request(.connect(root: folder), client: client, clientName: name))
     }
-
-    /// "Codex and Claude Code have no MCP servers. Add them from Tools."
-    nonisolated static func emptyClientsLine(_ names: [String]) -> String {
-        let list: String
-        switch names.count {
-        case 0: return ""
-        case 1: list = names[0]
-        default: list = names.dropLast().joined(separator: ", ") + " and " + names.last!
-        }
-        return list + (names.count == 1 ? " has" : " have") + " no MCP servers. Add them from Tools."
-    }
 }
 
 @MainActor
@@ -733,19 +766,20 @@ private struct MCPGlyph: View {
 
     var body: some View {
         let state = entry.map { MCPServerState($0.status) } ?? .notInstalled
-        let look: (String, Color) = switch state {
-        case .active: ("checkmark", KedvioTheme.signal)
-        case .disabled: ("pause", KedvioTheme.inkTertiary)
-        case .missing: ("exclamationmark.triangle.fill", KedvioTheme.warning)
-        case .notInstalled: ("minus", KedvioTheme.inkFaint)
-        case .invalid, .other: ("xmark.octagon", KedvioTheme.danger)
-        }
+        let look: (String, Color) =
+            switch state {
+            case .active: ("checkmark", KedvioTheme.signal)
+            case .disabled: ("pause", KedvioTheme.inkTertiary)
+            case .missing: ("exclamationmark.triangle.fill", KedvioTheme.warning)
+            case .notInstalled: ("minus", KedvioTheme.inkFaint)
+            case .invalid, .other: ("xmark.octagon", KedvioTheme.danger)
+            }
         Image(systemName: look.0).font(KedvioFont.glyphSmall).foregroundStyle(look.1)
             .help("\(client): \(state.word)")
             .accessibilityLabel("\(client): \(state.word)")
     }
 }
 
-private extension String {
-    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
+extension String {
+    fileprivate var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

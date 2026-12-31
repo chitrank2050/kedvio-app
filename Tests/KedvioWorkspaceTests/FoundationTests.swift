@@ -1,20 +1,23 @@
 import Foundation
 import SwiftUI
 import Testing
+
 @testable import KedvioWorkspace
 
 @Suite struct RTKAttributionTests {
     private let base = Date(timeIntervalSince1970: 1_796_600_000)
 
     private func command(_ offset: TimeInterval) -> RecordedEvent {
-        RecordedEvent(id: -1, timestamp: base.addingTimeInterval(offset), client: nil,
-                      source: RecordedEvent.rtkCommandSource, tool: "rtk", inputBytes: 0,
-                      measuredInputTokens: 10, measuredOutputTokens: 5, outputBytes: 0, durationMs: 0)
+        RecordedEvent(
+            id: -1, timestamp: base.addingTimeInterval(offset), client: nil,
+            source: RecordedEvent.rtkCommandSource, tool: "rtk", inputBytes: 0,
+            measuredInputTokens: 10, measuredOutputTokens: 5, outputBytes: 0, durationMs: 0)
     }
 
     @Test func commandsAfterTheRewriteSnapshotWait() {
-        let rewrite = RecordedEvent(timestamp: base, client: "claude", source: "rtk", tool: "rtk", inputBytes: 0,
-                                    measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: 0)
+        let rewrite = RecordedEvent(
+            timestamp: base, client: "claude", source: "rtk", tool: "rtk", inputBytes: 0,
+            measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: 0)
         let day = ActivityDay(date: Calendar.current.startOfDay(for: base), events: 1, estimatedTokens: nil)
         let sources = ActivitySources(totals: nil, rtkCommands: [command(1), command(120)])
         let rows = sources.rtkCommands(in: [day], rewrites: [rewrite], until: base.addingTimeInterval(60)) ?? []
@@ -30,7 +33,7 @@ import Testing
 }
 
 /// Tokens and shared components every page builds on.
-@Suite("Foundation") struct FoundationTests {
+@Suite("Foundation") @MainActor struct FoundationTests {
     @Test func compactFormatterPromotes() {
         #expect(KedvioFormat.compact(999) == "999")
         #expect(KedvioFormat.compact(1_200) == "1.2K")
@@ -49,7 +52,7 @@ import Testing
     }
 
     @Test func appearanceCurrentRewritesStoredValue() throws {
-        let suite = "kedvio.tests.appearance.\(UUID().uuidString)"
+        let suite = "kedvio.tests.appearance"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         defaults.set("Light", forKey: AppearanceChoice.key)
@@ -78,18 +81,19 @@ import Testing
 
     @Test func sidebarTitlesMatchPages() {
         for destination in SidebarDestination.allCases {
-            let page: String = switch destination {
-            case .overview, .events, .clients, .compression, .context: destination.page?.rawValue ?? ""
-            case .tools: ToolsView.title
-            case .mcp: MCPServersView.title
-            case .optimizer: OptimizerView.title
-            case .map: MapView.title
-            case .pack: PackView.title
-            case .outline: OutlineView.title
-            case .learn: LearnView.title
-            case .artifacts: ArtifactsView.title
-            case .diagnostics: DiagnosticsView.title
-            }
+            let page: String =
+                switch destination {
+                case .overview, .events, .clients, .compression, .context: destination.page?.rawValue ?? ""
+                case .tools: ToolsView.title
+                case .mcp: MCPServersView.title
+                case .optimizer: OptimizerView.title
+                case .map: MapView.title
+                case .pack: PackView.title
+                case .outline: OutlineView.title
+                case .learn: LearnView.title
+                case .artifacts: ArtifactsView.title
+                case .diagnostics: DiagnosticsView.title
+                }
             #expect(destination.title == page)
         }
     }

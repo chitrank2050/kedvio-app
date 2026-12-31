@@ -15,7 +15,6 @@ struct ContextTuning: Sendable {
         /// Values within 1% of the leanest.
         let lean: ClosedRange<Double>
         var leanest: Double { values[extra.firstIndex(of: 0) ?? 0] }
-        var nowIsLean: Bool { (nowExtra ?? 1) <= 0.01 }
     }
 
     struct Compaction: Sendable {
@@ -42,7 +41,10 @@ struct ContextTuning: Sendable {
     }
 
     struct Cache: Sendable {
-        enum Lifetime: String, CaseIterable, Sendable { case fiveMinutes = "5m", oneHour = "1h" }
+        enum Lifetime: String, CaseIterable, Sendable {
+            case fiveMinutes = "5m"
+            case oneHour = "1h"
+        }
         let calls: Int
         /// Share of responses within 5 minutes of the previous one, 5 to 60 minutes after, and later.
         let within5: Double
@@ -79,9 +81,11 @@ struct ContextTuning: Sendable {
     /// agent reads back after one; only compactions the client recorded count, never a guess from a
     /// falling context. The current window is the client setting when set, otherwise the size at
     /// which the client compacted automatically.
-    static func compaction(_ sessions: [ContextAnalysis.Session], history: [ContextAnalysis.Session],
-                           minimum: Double, maximum: Double, now configured: Double?,
-                           prices: Prices) -> Compaction? {
+    static func compaction(
+        _ sessions: [ContextAnalysis.Session], history: [ContextAnalysis.Session],
+        minimum: Double, maximum: Double, now configured: Double?,
+        prices: Prices
+    ) -> Compaction? {
         let runs = sessions.filter { !$0.isAgent && $0.points.count >= 3 }.map(run)
         guard !runs.isEmpty else { return nil }
 
@@ -93,7 +97,9 @@ struct ContextTuning: Sendable {
         }
         let growth = deltas.isEmpty ? 0 : deltas.reduce(0, +) / Double(deltas.count)
 
-        var afters: [Double] = [], triggers: [Double] = [], rereads: [Double] = []
+        var afters: [Double] = []
+        var triggers: [Double] = []
+        var rereads: [Double] = []
         for session in history where !session.isAgent {
             let points = session.points
             for compaction in session.compactions {
@@ -131,23 +137,29 @@ struct ContextTuning: Sendable {
         let extra = costs.map { max(0, $0 / best - 1) }
         let leanValues = values.indices.filter { extra[$0] <= 0.01 }.map { values[$0] }
         let nowExtra = trigger.flatMap { value in values.firstIndex(of: value).map { extra[$0] } }
-        let curve = Curve(values: values, extra: extra, now: trigger, nowExtra: nowExtra,
-                          lean: (leanValues.min() ?? values[0])...(leanValues.max() ?? values[0]))
+        let curve = Curve(
+            values: values, extra: extra, now: trigger, nowExtra: nowExtra,
+            lean: (leanValues.min() ?? values[0])...(leanValues.max() ?? values[0]))
         let leanIndex = extra.firstIndex(of: 0) ?? 0
-        return Compaction(growth: Int(growth), after: Int(after), reread: Int(reread), assumed: assumed,
-                          observed: observed, recorded: recorded, trigger: trigger.map(Int.init), fromSetting: configured != nil,
-                          curve: curve, leanestCost: best, compactionsAtLeanest: results[leanIndex].compactions)
+        return Compaction(
+            growth: Int(growth), after: Int(after), reread: Int(reread), assumed: assumed,
+            observed: observed, recorded: recorded, trigger: trigger.map(Int.init), fromSetting: configured != nil,
+            curve: curve, leanestCost: best, compactionsAtLeanest: results[leanIndex].compactions)
     }
 
     /// Tokens a run of sessions would spend if the client compacted at `window`.
-    private static func replay(_ runs: [Run], window: Double, growth: Double, restart: Double,
-                               prices: Prices) -> (cost: Double, compactions: Int) {
-        var cost = 0.0, compactions = 0
+    private static func replay(
+        _ runs: [Run], window: Double, growth: Double, restart: Double,
+        prices: Prices
+    ) -> (cost: Double, compactions: Int) {
+        var cost = 0.0
+        var compactions = 0
         for run in runs {
             var context = min(run.contexts[0], window)
             cost += prices.write * context
             for index in run.contexts.indices.dropFirst() {
-                let previous = run.contexts[index - 1], observed = run.contexts[index]
+                let previous = run.contexts[index - 1]
+                let observed = run.contexts[index]
                 // A compaction the client made is replaced by the window being replayed.
                 let step = isDrop(previous, observed) ? growth : max(0, observed - previous)
                 if context + step > window {
@@ -179,7 +191,8 @@ struct ContextTuning: Sendable {
             for run in runs {
                 cost += write * run.contexts[0]
                 for index in run.contexts.indices.dropFirst() {
-                    let previous = run.contexts[index - 1], context = run.contexts[index]
+                    let previous = run.contexts[index - 1]
+                    let context = run.contexts[index]
                     if run.gaps[index - 1] <= limit, !isDrop(previous, context) {
                         cost += prices.read * min(previous, context) + write * max(0, context - previous)
                     } else {
@@ -201,20 +214,22 @@ struct ContextTuning: Sendable {
         }
         let inferred = median(shares).map { $0 >= 0.5 ? Cache.Lifetime.oneHour : .fiveMinutes }
         let count = Double(gaps.count)
-        return Cache(calls: gaps.count + runs.count,
-                     within5: Double(gaps.filter { $0 <= 5 * 60 }.count) / count,
-                     within60: Double(gaps.filter { $0 > 5 * 60 && $0 <= 60 * 60 }.count) / count,
-                     extra: costs.mapValues { max(0, $0 / best - 1) },
-                     inferred: inferred)
+        return Cache(
+            calls: gaps.count + runs.count,
+            within5: Double(gaps.filter { $0 <= 5 * 60 }.count) / count,
+            within60: Double(gaps.filter { $0 > 5 * 60 && $0 <= 60 * 60 }.count) / count,
+            extra: costs.mapValues { max(0, $0 / best - 1) },
+            inferred: inferred)
     }
 
     // MARK: Helpers
 
     private static func run(_ session: ContextAnalysis.Session) -> Run {
         let points = session.points
-        return Run(contexts: points.map { Double($0.context) },
-                   gaps: zip(points, points.dropFirst()).map { $1.at.timeIntervalSince($0.at) },
-                   reads: points.map { Double($0.counts.read ?? 0) })
+        return Run(
+            contexts: points.map { Double($0.context) },
+            gaps: zip(points, points.dropFirst()).map { $1.at.timeIntervalSince($0.at) },
+            reads: points.map { Double($0.counts.read ?? 0) })
     }
 
     /// A fall of more than 30% from a sizeable context is a compaction.
@@ -249,17 +264,19 @@ enum ClientSettings {
     static func claude() -> Claude {
         let url = URL(fileURLWithPath: Home.path + "/.claude/settings.json")
         guard let data = try? Data(contentsOf: url),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return Claude() }
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return Claude() }
         let env = json["env"] as? [String: Any] ?? [:]
         func window(_ value: Any?) -> Int? {
             if let number = value as? Int { return number }
             if let text = value as? String { return Int(text) }
             return nil
         }
-        return Claude(autoCompactWindow: window(env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"]) ?? window(json["autoCompactWindow"]),
-                      promptCacheTtl: env["CLAUDE_CODE_PROMPT_CACHE_TTL"] as? String ?? json["promptCacheTtl"] as? String,
-                      subagentPromptCacheTtl: env["CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL"] as? String
-                          ?? json["subagentPromptCacheTtl"] as? String)
+        return Claude(
+            autoCompactWindow: window(env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"]) ?? window(json["autoCompactWindow"]),
+            promptCacheTtl: env["CLAUDE_CODE_PROMPT_CACHE_TTL"] as? String ?? json["promptCacheTtl"] as? String,
+            subagentPromptCacheTtl: env["CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL"] as? String
+                ?? json["subagentPromptCacheTtl"] as? String)
     }
 
     /// `model_auto_compact_token_limit` from `~/.codex/config.toml`, when set at the top level.

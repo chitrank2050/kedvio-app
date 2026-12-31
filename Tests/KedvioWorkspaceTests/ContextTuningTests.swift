@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 /// Builds sessions the way the page does: points through `ContextAnalysis`.
@@ -11,16 +12,20 @@ private struct Builder {
     /// One response per context, `minutes` apart. `read` is the share of input read from cache.
     mutating func session(_ id: String, contexts: [Int], minutes: Double, read: Double = 0.9, agent: Bool = false) {
         for (index, context) in contexts.enumerated() {
-            points.append(.init(at: start.addingTimeInterval(Double(index) * minutes * 60), session: id,
-                                model: "claude-opus-5-5", window: nil, agent: agent,
-                                counts: .init(input: context, read: Int(Double(context) * read), write: nil, output: 100)))
+            points.append(
+                .init(
+                    at: start.addingTimeInterval(Double(index) * minutes * 60), session: id,
+                    model: "claude-opus-5-5", window: nil, agent: agent,
+                    counts: .init(input: context, read: Int(Double(context) * read), write: nil, output: 100)))
         }
     }
 
     /// A compaction the client recorded, at the time of response `index` in session `id`.
     mutating func compaction(_ id: String, atResponse index: Int, minutes: Double, before: Int, after: Int) {
-        compactions.append(.init(at: start.addingTimeInterval(Double(index) * minutes * 60), session: id,
-                                 before: before, after: after, automatic: true))
+        compactions.append(
+            .init(
+                at: start.addingTimeInterval(Double(index) * minutes * 60), session: id,
+                before: before, after: after, automatic: true))
     }
 
     var sessions: [ContextAnalysis.Session] {
@@ -54,8 +59,10 @@ private func sawtooth(from start: Int, step: Int, peak: Int, after: Int) -> (con
 
     @Test func leanestIsInsideTheRange() throws {
         let sessions = recorded()
-        let result = try #require(ContextTuning.compaction(sessions, history: sessions, minimum: 100_000,
-                                                           maximum: 1_000_000, now: nil, prices: .anthropic))
+        let result = try #require(
+            ContextTuning.compaction(
+                sessions, history: sessions, minimum: 100_000,
+                maximum: 1_000_000, now: nil, prices: .anthropic))
         #expect(!result.assumed)
         #expect(result.recorded == 3)
         #expect(result.growth == 5_000)
@@ -72,8 +79,10 @@ private func sawtooth(from start: Int, step: Int, peak: Int, after: Int) -> (con
         var builder = Builder()
         builder.session("a", contexts: Array(stride(from: 20_000, through: 300_000, by: 5_000)), minutes: 1)
         let sessions = builder.sessions
-        let result = try #require(ContextTuning.compaction(sessions, history: sessions, minimum: 100_000,
-                                                           maximum: 1_000_000, now: nil, prices: .anthropic))
+        let result = try #require(
+            ContextTuning.compaction(
+                sessions, history: sessions, minimum: 100_000,
+                maximum: 1_000_000, now: nil, prices: .anthropic))
         #expect(result.assumed)
         #expect(result.recorded == 0)
         #expect(result.trigger == nil)
@@ -81,8 +90,10 @@ private func sawtooth(from start: Int, step: Int, peak: Int, after: Int) -> (con
 
     @Test func clientSettingIsNow() throws {
         let sessions = recorded()
-        let result = try #require(ContextTuning.compaction(sessions, history: sessions, minimum: 100_000,
-                                                           maximum: 1_000_000, now: 150_000, prices: .anthropic))
+        let result = try #require(
+            ContextTuning.compaction(
+                sessions, history: sessions, minimum: 100_000,
+                maximum: 1_000_000, now: 150_000, prices: .anthropic))
         #expect(result.fromSetting)
         #expect(result.trigger == 150_000)
         #expect(result.curve.values.contains(150_000))
@@ -94,8 +105,10 @@ private func sawtooth(from start: Int, step: Int, peak: Int, after: Int) -> (con
         builder.session("agent", contexts: Array(stride(from: 20_000, through: 300_000, by: 5_000)), minutes: 1, agent: true)
         builder.session("short", contexts: [50_000, 60_000], minutes: 1)
         let sessions = builder.sessions
-        #expect(ContextTuning.compaction(sessions, history: sessions, minimum: 100_000,
-                                         maximum: 1_000_000, now: nil, prices: .anthropic) == nil)
+        #expect(
+            ContextTuning.compaction(
+                sessions, history: sessions, minimum: 100_000,
+                maximum: 1_000_000, now: nil, prices: .anthropic) == nil)
     }
 }
 

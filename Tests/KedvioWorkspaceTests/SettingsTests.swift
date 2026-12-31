@@ -1,23 +1,25 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 @Suite("Settings") struct SettingsTests {
     /// `kedvio metrics status` from CLI 0.4.14 (the command has no `--json`).
     private let metricsSample = """
-    Metrics recording: enabled
-    Stored events: 4
+        Metrics recording: enabled
+        Stored events: 4
 
-    """
+        """
 
     /// `kedvio manage query --kind measurement-settings --json` from CLI 0.4.14, trimmed.
     private let measurementSample = #"""
-    {"data":{"claude":{"error":null,"history":"existing","report":{"accepted":5565,"adapter":"claude_code","enabled":true,"schema":1},"sourceRoot":"/Users/me/.claude/projects"},"codex":{"error":null,"history":null,"report":{"accepted":0,"adapter":"codex_native","enabled":false,"schema":1},"sourceRoot":null},"outputRecording":true,"rtkResetAvailable":false},"executable":"/usr/local/bin/kedvio","kind":"measurement-settings","root":"/Users/me/Library/Application Support/Kedvio","schema":1}
-    """#
+        {"data":{"claude":{"error":null,"history":"existing","report":{"accepted":5565,"adapter":"claude_code","enabled":true,"schema":1},"sourceRoot":"/Users/me/.claude/projects"},"codex":{"error":null,"history":null,"report":{"accepted":0,"adapter":"codex_native","enabled":false,"schema":1},"sourceRoot":null},"outputRecording":true,"rtkResetAvailable":false},"executable":"/usr/local/bin/kedvio","kind":"measurement-settings","root":"/Users/me/Library/Application Support/Kedvio","schema":1}
+        """#
 
     @Test func decodesMetricsStatus() {
         #expect(MetricsStatus.parse(metricsSample) == MetricsStatus(recording: true, storedEvents: 4))
-        #expect(MetricsStatus.parse("Metrics recording: disabled\nStored events: 12,345\n")
+        #expect(
+            MetricsStatus.parse("Metrics recording: disabled\nStored events: 12,345\n")
                 == MetricsStatus(recording: false, storedEvents: 12_345))
         #expect(MetricsStatus.parse("Metrics recording: enabled\n") == nil)
         #expect(MetricsStatus.unreadable.contains("kedvio metrics status"))
@@ -65,9 +67,11 @@ import Testing
     }
 
     @MainActor @Test func updateCheckReadsLastLine() {
-        #expect(UpdateCheck.from(output: "Checking for Kedvio CLI updates...\nKedvio CLI 0.4.14 is the latest release.\n")
+        #expect(
+            UpdateCheck.from(output: "Checking for Kedvio CLI updates...\nKedvio CLI 0.4.14 is the latest release.\n")
                 == .result("Kedvio CLI 0.4.14 is the latest release."))
-        #expect(UpdateCheck.from(output: "Checking for Kedvio CLI updates...\nCould not check for updates: offline\n")
+        #expect(
+            UpdateCheck.from(output: "Checking for Kedvio CLI updates...\nCould not check for updates: offline\n")
                 == .failed("Could not check for updates: offline"))
     }
 

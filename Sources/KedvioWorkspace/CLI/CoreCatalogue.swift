@@ -16,7 +16,8 @@ enum CoreCatalogue {
             case .incompatible: "The installed Kedvio CLI returned an unsupported catalogue."
             case .failed(let command, let reason): "\(command): \(reason)"
             case .timedOut(let seconds): "Kedvio stopped the CLI after \(seconds) s."
-            case .damagedHistory: "The start of the history file is damaged, so nothing in it can be read: \(Home.abbreviate(KedvioPaths.ledger.path))."
+            case .damagedHistory:
+                "The start of the history file is damaged, so nothing in it can be read: \(Home.abbreviate(KedvioPaths.ledger.path))."
             }
         }
 
@@ -85,8 +86,9 @@ enum CoreCatalogue {
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
             guard let response = try? decoder.decode(Response.self, from: output),
-                  response.schema == 1, response.kind == "tools",
-                  Set(response.data.tools.map(\.id)).count == response.data.tools.count else {
+                response.schema == 1, response.kind == "tools",
+                Set(response.data.tools.map(\.id)).count == response.data.tools.count
+            else {
                 throw Failure.incompatible
             }
             return response.data.tools.map { record in
@@ -99,28 +101,30 @@ enum CoreCatalogue {
                     }
                     if registration.enabled == false { disabled.insert(client) }
                     if registration.enabled != nil { switchable.insert(client) }
-                    states[client] = switch registration.status {
-                    case "configured": .configured
-                    case "not-configured": .missing
-                    case "unmanaged": .custom
-                    case "drifted": .drifted
-                    case "recorded": .recorded
-                    default: .unknown
-                    }
+                    states[client] =
+                        switch registration.status {
+                        case "configured": .configured
+                        case "not-configured": .missing
+                        case "unmanaged": .custom
+                        case "drifted": .drifted
+                        case "recorded": .recorded
+                        default: .unknown
+                        }
                 }
                 let actions = record.supportedActions.compactMap(ToolChange.init(rawValue:))
                 var reasons: [ToolChange: String] = [:]
                 for (name, reason) in record.unavailableActions ?? [:] {
                     if let change = ToolChange(rawValue: name) { reasons[change] = reason }
                 }
-                return Tool(id: record.id, name: record.name, purpose: nil, states: states, disabled: disabled,
-                            switchable: switchable,
-                            supportedActions: Set(actions), unavailableReasons: reasons,
-                            currentVersion: record.currentVersion,
-                            recordedVersion: record.currentVersion == nil && record.requiresClientExecutable
-                                ? record.installedVersions?.last : nil,
-                            catalogVersion: record.catalogVersion,
-                            requiresClientExecutable: record.requiresClientExecutable)
+                return Tool(
+                    id: record.id, name: record.name, purpose: nil, states: states, disabled: disabled,
+                    switchable: switchable,
+                    supportedActions: Set(actions), unavailableReasons: reasons,
+                    currentVersion: record.currentVersion,
+                    recordedVersion: record.currentVersion == nil && record.requiresClientExecutable
+                        ? record.installedVersions?.last : nil,
+                    catalogVersion: record.catalogVersion,
+                    requiresClientExecutable: record.requiresClientExecutable)
             }
         }.value
     }
@@ -137,7 +141,7 @@ enum CoreCatalogue {
             home.appendingPathComponent(".local/bin/kedvio").path,
             home.appendingPathComponent(".cargo/bin/kedvio").path,
             "/opt/homebrew/bin/kedvio",
-            "/usr/local/bin/kedvio"
+            "/usr/local/bin/kedvio",
         ]
         guard let executable = candidates.first(where: files.isExecutableFile(atPath:)) else {
             throw Failure.missingCLI
@@ -157,21 +161,24 @@ enum CoreCatalogue {
         limit: Int = 1_048_576
     ) throws -> Data {
         let executable = try executable ?? resolveExecutable()
-        let runner = ProcessRunner(executable: executable, arguments: arguments, directory: directory,
-                                   timeout: timeout.seconds, limit: limit)
+        let runner = ProcessRunner(
+            executable: executable, arguments: arguments, directory: directory,
+            timeout: timeout.seconds, limit: limit)
         let result: ProcessRunner.Result
         do { result = try runner.run() } catch { throw Failure.unavailable }
         if result.overflow {
-            throw Failure.failed(command: Self.label(arguments),
-                                 reason: "It returned more than \(ProcessRunner.size(limit)) of output.")
+            throw Failure.failed(
+                command: Self.label(arguments),
+                reason: "It returned more than \(ProcessRunner.size(limit)) of output.")
         }
         if result.timedOut { throw Failure.timedOut(Int(timeout.seconds)) }
         if let signal = result.signal {
             throw Failure.failed(command: Self.label(arguments), reason: "It stopped (signal \(signal)).")
         }
         guard result.status == 0 || (acceptFailureOutput && !result.output.isEmpty) else {
-            throw Failure.failed(command: Self.label(arguments),
-                                 reason: Self.sentence(result.errorSummary) ?? "Exited with status \(result.status).")
+            throw Failure.failed(
+                command: Self.label(arguments),
+                reason: Self.sentence(result.errorSummary) ?? "Exited with status \(result.status).")
         }
         return result.output
     }

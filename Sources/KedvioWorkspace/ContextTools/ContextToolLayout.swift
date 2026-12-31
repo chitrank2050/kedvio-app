@@ -153,9 +153,9 @@ struct ContextToolRunButton: View {
                 button.buttonStyle(.kedvioSecondarySmall)
             }
         }
-            .controlSize(.small)
-            .disabled(busy || disabled)
-            .keyboardShortcut(.return, modifiers: .command)
+        .controlSize(.small)
+        .disabled(busy || disabled)
+        .keyboardShortcut(.return, modifiers: .command)
     }
 }
 

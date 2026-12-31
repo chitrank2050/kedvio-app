@@ -35,7 +35,6 @@ struct OnboardingView: View {
             model.resume(cliInstalled: setup.cli != nil)
             if setup.cli != nil {
                 await workspace.refresh()
-                await setup.checkPath()
             }
             await model.readClients()
         }
@@ -50,13 +49,15 @@ struct OnboardingView: View {
                 .modifier(PageEntrance(reduceMotion: reduceMotion))
                 .id(model.page)
         case .setup:
-            SetupPage(model: model, setup: setup, workspace: workspace,
-                      installed: { await afterInstall() },
-                      back: model.startedSetUp ? nil : { model.show(.welcome) },
-                      leave: leave)
-                // A new identity per screen: the old one goes at once, the new one plays its entrance.
-                .modifier(PageEntrance(reduceMotion: reduceMotion))
-                .id(model.page)
+            SetupPage(
+                model: model, setup: setup, workspace: workspace,
+                installed: { await afterInstall() },
+                back: model.startedSetUp ? nil : { model.show(.welcome) },
+                leave: leave
+            )
+            // A new identity per screen: the old one goes at once, the new one plays its entrance.
+            .modifier(PageEntrance(reduceMotion: reduceMotion))
+            .id(model.page)
         case .review:
             if let step = model.currentStep {
                 ReviewPage(model: model, setup: setup, step: step)
@@ -158,7 +159,10 @@ final class OnboardingModel: ObservableObject {
     /// The agents chosen that are on this Mac; Continue needs at least one.
     var chosen: Set<Client> { selected.intersection(found) }
 
-    enum Step: Hashable { case agent(Client), savings }
+    enum Step: Hashable {
+        case agent(Client)
+        case savings
+    }
 
     /// The changes to review on the third screen, one at a time, and which one is showing.
     @Published private(set) var reviewSteps: [Step] = []
@@ -322,10 +326,12 @@ private struct WelcomePage: View {
             KedvioMark()
                 .frame(width: Self.markSide, height: Self.markSide)
                 .padding(.top, KedvioTheme.Space.xxl)
-            OnboardingTitle(title: "Your agent reads less",
-                            subtitle: "Kedvio folds repeated command output before your agent reads it.",
-                            alignment: .center)
-                .padding(.top, KedvioTheme.Space.xl)
+            OnboardingTitle(
+                title: "Your agent reads less",
+                subtitle: "Kedvio folds repeated command output before your agent reads it.",
+                alignment: .center
+            )
+            .padding(.top, KedvioTheme.Space.xl)
             FoldDemo(fold: fold) { toggle() }
                 .padding(.top, KedvioTheme.Space.xxxl)
             result.padding(.top, KedvioTheme.Space.xl)
@@ -379,7 +385,10 @@ private struct WelcomePage: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(fold.folded ? "About \(FoldExample.after) tokens, \(FoldExample.less)% less than \(FoldExample.before)" : "About \(FoldExample.before) tokens")
+        .accessibilityLabel(
+            fold.folded
+                ? "About \(FoldExample.after) tokens, \(FoldExample.less)% less than \(FoldExample.before)"
+                : "About \(FoldExample.before) tokens")
     }
 
     private func toggle() {
@@ -447,7 +456,9 @@ private struct FoldDemo: View {
                     VStack(alignment: .leading, spacing: 0) {
                         row("Kedvio folded \(FoldExample.times - 1) lines", visible: fold.folded, tint: KedvioTheme.accent, mono: false)
                         row(FoldExample.first, visible: true, tint: KedvioTheme.inkSecondary)
-                        row("\(FoldExample.repeated) [repeated \(FoldExample.times) times]", visible: fold.folded, tint: KedvioTheme.inkSecondary)
+                        row(
+                            "\(FoldExample.repeated) [repeated \(FoldExample.times) times]", visible: fold.folded,
+                            tint: KedvioTheme.inkSecondary)
                         ForEach(0..<Self.shownRepeats, id: \.self) { _ in
                             row(FoldExample.repeated, visible: !fold.folded, tint: KedvioTheme.inkSecondary)
                         }
@@ -461,22 +472,29 @@ private struct FoldDemo: View {
                 .frame(height: Self.outputHeight, alignment: .top)
                 .mask {
                     // The fade marks where the original is cut off; it is a mask, not a fill.
-                    LinearGradient(stops: [.init(color: .black, location: 0.7),
-                                           .init(color: .black.opacity(fold.folded ? 1 : 0), location: 1)],
-                                   startPoint: .top, endPoint: .bottom)
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black, location: 0.7),
+                            .init(color: .black.opacity(fold.folded ? 1 : 0), location: 1),
+                        ],
+                        startPoint: .top, endPoint: .bottom)
                 }
                 .clipped()
             }
             .background(KedvioTheme.surfaceSunken, in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.surface, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: KedvioTheme.Radius.surface, style: .continuous)
-                .strokeBorder(ControlEdge(quiet: KedvioTheme.line), lineWidth: KedvioTheme.Stroke.edge))
+            .overlay(
+                RoundedRectangle(cornerRadius: KedvioTheme.Radius.surface, style: .continuous)
+                    .strokeBorder(ControlEdge(quiet: KedvioTheme.line), lineWidth: KedvioTheme.Stroke.edge)
+            )
             .contentShape(RoundedRectangle(cornerRadius: KedvioTheme.Radius.surface, style: .continuous))
         }
         .buttonStyle(.plain)
         .frame(width: Self.width)
-        .accessibilityLabel(fold.folded
-            ? "Example: the agent runs a deploy, and after Kedvio folds \(FoldExample.times - 1) repeated lines it reads three"
-            : "Example: the agent runs a deploy, which prints the same waiting line \(FoldExample.times) times")
+        .accessibilityLabel(
+            fold.folded
+                ? "Example: the agent runs a deploy, and after Kedvio folds \(FoldExample.times - 1) repeated lines it reads three"
+                : "Example: the agent runs a deploy, which prints the same waiting line \(FoldExample.times) times"
+        )
         .accessibilityHint(fold.folded ? "Shows the original output" : "Folds the output")
     }
 
@@ -534,7 +552,8 @@ private struct SetupPage: View {
 
     private var subtitle: String {
         if done {
-            return "Start a new \(model.clientsOn.map(\.rawValue).formatted(.list(type: .or))) session. Savings appear on Overview after the agent runs a command."
+            return
+                "Start a new \(model.clientsOn.map(\.rawValue).formatted(.list(type: .or))) session. Savings appear on Overview after the agent runs a command."
         }
         return "Choose the agents you use. You approve each change before it's made."
     }
@@ -547,9 +566,11 @@ private struct SetupPage: View {
                 ForEach(Array(Client.allCases.enumerated()), id: \.element) { index, client in
                     if index > 0 { SetupDivider() }
                     let missing = model.present[client] == false
-                    SetupRow(title: client.rawValue,
-                             subtitle: missing ? "Not on this Mac" : Self.effect[client] ?? "",
-                             dimmed: missing) {
+                    SetupRow(
+                        title: client.rawValue,
+                        subtitle: missing ? "Not on this Mac" : Self.effect[client] ?? "",
+                        dimmed: missing
+                    ) {
                         ClientIcon(name: client.rawValue, size: KedvioTheme.Metric.controlSmall)
                             .saturation(missing ? 0 : 1)
                     } trailing: {
@@ -581,16 +602,23 @@ private struct SetupPage: View {
             }
             .buttonStyle(.kedvioSecondarySmall)
         case .choosable:
-            Toggle("Turn on \(client.rawValue)", isOn: Binding(
-                get: { model.selected.contains(client) },
-                set: { _ in model.toggle(client) }
-            ))
+            Toggle(
+                "Turn on \(client.rawValue)",
+                isOn: Binding(
+                    get: { model.selected.contains(client) },
+                    set: { _ in model.toggle(client) }
+                )
+            )
             .labelsHidden()
             .toggleStyle(.switch).controlSize(.small).tint(KedvioTheme.accent)
         }
     }
 
-    enum RowState: Equatable { case reading, choosable, on, unavailable(String), missing }
+    enum RowState: Equatable {
+        case reading, choosable, on
+        case unavailable(String)
+        case missing
+    }
 
     private func state(of client: Client) -> RowState {
         guard let present = model.present[client] else { return .reading }
@@ -610,7 +638,7 @@ private struct SetupPage: View {
     static let effect: [Client: String] = [
         .claude: "Trims command output",
         .codex: "Guides how files are read",
-        .openCode: "Trims command output"
+        .openCode: "Trims command output",
     ]
 
     // MARK: Kedvio
@@ -625,9 +653,12 @@ private struct SetupPage: View {
                     commandStatus
                 }
                 SetupDivider()
-                SetupRow(title: "Record savings",
-                         subtitle: "Keeps token counts, never content, on this Mac. Overview shows them.",
-                         info: "Nothing is recorded until you approve it on the next screen. It's the same as running kedvio metrics enable in Terminal; kedvio metrics disable turns it off again.") {
+                SetupRow(
+                    title: "Record savings",
+                    subtitle: "Keeps token counts, never content, on this Mac. Overview shows them.",
+                    info:
+                        "Nothing is recorded until you approve it on the next screen. It's the same as running kedvio metrics enable in Terminal; kedvio metrics disable turns it off again."
+                ) {
                     RowSymbol(symbol: "chart.bar.xaxis")
                 } trailing: {
                     if setup.recording == true {
@@ -687,7 +718,8 @@ private struct SetupPage: View {
                 Button("Check again") { Task { await model.readClients() } }.buttonStyle(.kedvioGhostSmall)
             }
         } else if let installed = workspace.cliVersion, let bundled = CLIInstaller.bundledVersion,
-                  installed.compare(bundled, options: .numeric) == .orderedAscending {
+            installed.compare(bundled, options: .numeric) == .orderedAscending
+        {
             updateNote(from: installed, to: bundled)
         }
     }
@@ -695,16 +727,18 @@ private struct SetupPage: View {
     /// An older CLI: one button swaps the program when it is Kedvio's own copy.
     @ViewBuilder private func updateNote(from installed: String, to bundled: String) -> some View {
         if let issue = setup.updateIssue {
-            InlineError(issue) { update(from: installed) }
+            InlineError(issue) { update() }
         } else {
             let own = setup.cli.map { CLIInstaller.canUpdate($0) } == true && CLIInstaller.bundled != nil
             HStack(spacing: KedvioTheme.Space.m) {
-                Text("Your kedvio is \(installed); this app includes \(bundled). "
-                     + (own ? "Updating keeps your history and a copy of \(installed)." : "Update it the way you installed it."))
-                    .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(
+                    "Your kedvio is \(installed); this app includes \(bundled). "
+                        + (own ? "Updating keeps your history and a copy of \(installed)." : "Update it the way you installed it.")
+                )
+                .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
                 if own {
-                    Button(setup.installing ? "Updating…" : "Update") { update(from: installed) }
+                    Button(setup.installing ? "Updating…" : "Update") { update() }
                         .buttonStyle(.kedvioSecondarySmall).disabled(setup.installing || model.running)
                         .accessibilityLabel("Update kedvio to \(bundled)")
                 }
@@ -712,9 +746,9 @@ private struct SetupPage: View {
         }
     }
 
-    private func update(from version: String) {
+    private func update() {
         Task {
-            await setup.update(replacing: version)
+            await setup.update()
             if setup.updateIssue == nil { await installed() }
         }
     }
@@ -750,8 +784,13 @@ private struct SetupPage: View {
         } else if setup.installing {
             Text("Installing the kedvio command…").font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
         } else if !hasCLI && CLIInstaller.bundled == nil {
-            Button("Check again") { Task { await setup.refresh(); await installed() } }
-                .buttonStyle(.kedvioPrimary).keyboardShortcut(.defaultAction)
+            Button("Check again") {
+                Task {
+                    await setup.refresh()
+                    await installed()
+                }
+            }
+            .buttonStyle(.kedvioPrimary).keyboardShortcut(.defaultAction)
         } else {
             Button(model.chosen.isEmpty ? "Choose an agent" : "Continue") { Task { await run() } }
                 .buttonStyle(.kedvioPrimary).keyboardShortcut(.defaultAction)
@@ -789,8 +828,10 @@ private struct ReviewPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                OnboardingTitle(title: "Review changes",
-                                subtitle: "Nothing is written until you turn it on. Kedvio backs up each file first.")
+                OnboardingTitle(
+                    title: "Review changes",
+                    subtitle: "Nothing is written until you turn it on."
+                        + (model.currentStep == .savings ? "" : " Kedvio backs up each file first."))
                 Spacer()
                 Text(position).font(KedvioFont.micro).foregroundStyle(KedvioTheme.inkTertiary)
             }
@@ -891,15 +932,20 @@ private struct ReviewPage: View {
             ProgressView().progressViewStyle(.linear).tint(KedvioTheme.accent)
                 .accessibilityLabel("Turning on")
         } else if failed {
-            InlineError(review.message ?? review.result?.message
-                ?? "Kedvio couldn't confirm the change. Skip it and turn it on later from Optimizer.")
+            InlineError(
+                review.message ?? review.result?.message
+                    ?? "Kedvio couldn't confirm the change. Skip it and turn it on later from Optimizer.")
         } else if !applied, let message = review.message {
             Text(message).font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
         } else if let preview = review.preview, !applied {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let remaining = max(0, Int(preview.expiresAt.timeIntervalSince(context.date)))
-                Text(remaining > 0 ? "This plan stays valid for \(remaining / 60):\(String(format: "%02d", remaining % 60))." : "This plan expired. Turn on prepares it again.")
-                    .font(KedvioFont.caption.monospacedDigit()).foregroundStyle(KedvioTheme.inkTertiary)
+                Text(
+                    remaining > 0
+                        ? "This plan stays valid for \(remaining / 60):\(String(format: "%02d", remaining % 60))."
+                        : "This plan expired. Turn on prepares it again."
+                )
+                .font(KedvioFont.caption.monospacedDigit()).foregroundStyle(KedvioTheme.inkTertiary)
             }
         }
     }
@@ -930,10 +976,14 @@ private struct ReviewPage: View {
         HStack(spacing: KedvioTheme.Space.s) {
             ForEach(model.reviewSteps.indices, id: \.self) { index in
                 Capsule()
-                    .fill(index == model.reviewIndex ? KedvioTheme.accent
-                          : index < model.reviewIndex ? KedvioTheme.inkTertiary : KedvioTheme.hairlineStrong)
-                    .frame(width: index == model.reviewIndex ? KedvioTheme.Space.xl : KedvioTheme.Space.s,
-                           height: KedvioTheme.Space.s)
+                    .fill(
+                        index == model.reviewIndex
+                            ? KedvioTheme.accent
+                            : index < model.reviewIndex ? KedvioTheme.inkTertiary : KedvioTheme.hairlineStrong
+                    )
+                    .frame(
+                        width: index == model.reviewIndex ? KedvioTheme.Space.xl : KedvioTheme.Space.s,
+                        height: KedvioTheme.Space.s)
             }
         }
         .accessibilityElement()
@@ -1051,9 +1101,10 @@ struct OnboardingWindowShape: NSViewRepresentable {
                 shaped = false
                 window.styleMask.insert(.resizable)
                 window.standardWindowButton(.zoomButton)?.isEnabled = true
-                let size = NSSize(width: 980, height: 650)
-                let fallback = NSRect(x: window.frame.midX - size.width / 2, y: window.frame.midY - size.height / 2,
-                                      width: size.width, height: size.height)
+                let size = WorkspaceApp.windowSize
+                let fallback = NSRect(
+                    x: window.frame.midX - size.width / 2, y: window.frame.midY - size.height / 2,
+                    width: size.width, height: size.height)
                 let target = savedFrame.flatMap { $0.width > OnboardingView.size.width + 1 ? $0 : nil } ?? fallback
                 window.setFrame(target, display: true, animate: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
             }

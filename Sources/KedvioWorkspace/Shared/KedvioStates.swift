@@ -28,10 +28,12 @@ struct EmptyCard<Content: View, Actions: View>: View {
     @ViewBuilder var content: Content
     @ViewBuilder var actions: Actions
 
-    init(_ title: String, detail: String, symbol: String? = nil, tone: Tone = .accent,
-         ghost: EmptyGhost = .none, minHeight: CGFloat? = nil,
-         @ViewBuilder content: () -> Content,
-         @ViewBuilder actions: () -> Actions) {
+    init(
+        _ title: String, detail: String, symbol: String? = nil, tone: Tone = .accent,
+        ghost: EmptyGhost = .none, minHeight: CGFloat? = nil,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder actions: () -> Actions
+    ) {
         self.title = title
         self.detail = detail
         self.symbol = symbol
@@ -50,8 +52,10 @@ struct EmptyCard<Content: View, Actions: View>: View {
                     .font(KedvioFont.glyphLarge)
                     .foregroundStyle(KedvioTheme.inkTertiary)
                     .frame(width: 32, height: 32)
-                    .background(KedvioTheme.control,
-                                in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous))
+                    .background(
+                        KedvioTheme.control,
+                        in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous)
+                    )
                     .padding(.bottom, KedvioTheme.Space.l)
                     .accessibilityHidden(true)
             }
@@ -79,18 +83,24 @@ struct EmptyCard<Content: View, Actions: View>: View {
 
 /// A single trailing closure is the action; a card with content passes `content:` and `actions:`.
 extension EmptyCard where Content == EmptyView {
-    init(_ title: String, detail: String, symbol: String? = nil, tone: Tone = .accent,
-         ghost: EmptyGhost = .none, minHeight: CGFloat? = nil, @ViewBuilder actions: () -> Actions) {
-        self.init(title, detail: detail, symbol: symbol, tone: tone, ghost: ghost, minHeight: minHeight,
-                  content: { EmptyView() }, actions: actions)
+    init(
+        _ title: String, detail: String, symbol: String? = nil, tone: Tone = .accent,
+        ghost: EmptyGhost = .none, minHeight: CGFloat? = nil, @ViewBuilder actions: () -> Actions
+    ) {
+        self.init(
+            title, detail: detail, symbol: symbol, tone: tone, ghost: ghost, minHeight: minHeight,
+            content: { EmptyView() }, actions: actions)
     }
 }
 
 extension EmptyCard where Content == EmptyView, Actions == EmptyView {
-    init(_ title: String, detail: String, symbol: String? = nil, tone: Tone = .accent,
-         ghost: EmptyGhost = .none, minHeight: CGFloat? = nil) {
-        self.init(title, detail: detail, symbol: symbol, tone: tone, ghost: ghost, minHeight: minHeight,
-                  content: { EmptyView() }, actions: { EmptyView() })
+    init(
+        _ title: String, detail: String, symbol: String? = nil, tone: Tone = .accent,
+        ghost: EmptyGhost = .none, minHeight: CGFloat? = nil
+    ) {
+        self.init(
+            title, detail: detail, symbol: symbol, tone: tone, ghost: ghost, minHeight: minHeight,
+            content: { EmptyView() }, actions: { EmptyView() })
     }
 }
 
@@ -124,10 +134,12 @@ struct GhostMarks: View {
                 GeometryReader { proxy in
                     HStack(alignment: .bottom, spacing: 6) {
                         ForEach(Array(Self.columns.enumerated()), id: \.offset) { _, value in
-                            UnevenRoundedRectangle(topLeadingRadius: KedvioTheme.Radius.mark, topTrailingRadius: KedvioTheme.Radius.mark, style: .continuous)
-                                .fill(KedvioTheme.chartBase)
-                                // Low columns: the shape of a chart, never a fake reading of one.
-                                .frame(height: proxy.size.height * 0.55 * value)
+                            UnevenRoundedRectangle(
+                                topLeadingRadius: KedvioTheme.Radius.mark, topTrailingRadius: KedvioTheme.Radius.mark, style: .continuous
+                            )
+                            .fill(KedvioTheme.chartBase)
+                            // Low columns: the shape of a chart, never a fake reading of one.
+                            .frame(height: proxy.size.height * 0.55 * value)
                         }
                     }
                     .frame(maxHeight: .infinity, alignment: .bottom)
@@ -164,8 +176,9 @@ struct GhostMarks: View {
         // Paper shows the same marks more strongly than Graphite, so it takes a lighter hand.
         .opacity((kind == .bars ? 0.55 : 0.7) * (scheme == .light ? 0.75 : 1))
         .mask {
-            EllipticalGradient(stops: [.init(color: .clear, location: 0.3), .init(color: .black, location: 0.95)],
-                               center: .center)
+            EllipticalGradient(
+                stops: [.init(color: .clear, location: 0.3), .init(color: .black, location: 0.95)],
+                center: .center)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -186,8 +199,10 @@ struct ErrorCard: View {
     var minHeight: CGFloat = EmptyCardMetric.plainMinHeight
     @StateObject private var details = PopoverState()
 
-    init(_ title: String, message: String, minHeight: CGFloat = EmptyCardMetric.plainMinHeight,
-         file: URL? = nil, retry: (() -> Void)? = nil) {
+    init(
+        _ title: String, message: String, minHeight: CGFloat = EmptyCardMetric.plainMinHeight,
+        file: URL? = nil, retry: (() -> Void)? = nil
+    ) {
         self.title = title
         self.message = message
         self.minHeight = minHeight
@@ -297,10 +312,12 @@ struct ShimmerModifier: ViewModifier {
             .overlay {
                 if moving {
                     GeometryReader { proxy in
-                        LinearGradient(colors: [KedvioTheme.skeleton, KedvioTheme.skeletonHighlight, KedvioTheme.skeleton],
-                                       startPoint: .leading, endPoint: .trailing)
-                            .frame(width: proxy.size.width * 2.4)
-                            .offset(x: phase.start ? -proxy.size.width * 1.4 : 0)
+                        LinearGradient(
+                            colors: [KedvioTheme.skeleton, KedvioTheme.skeletonHighlight, KedvioTheme.skeleton],
+                            startPoint: .leading, endPoint: .trailing
+                        )
+                        .frame(width: proxy.size.width * 2.4)
+                        .offset(x: phase.start ? -proxy.size.width * 1.4 : 0)
                     }
                     .mask(content)
                     .allowsHitTesting(false)
@@ -387,7 +404,10 @@ struct SkeletonRows: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(0..<count, id: \.self) { index in
-                if index > 0 { Rectangle().fill(KedvioTheme.hairline).frame(height: KedvioTheme.Stroke.separator).padding(.leading, KedvioTheme.Space.xl) }
+                if index > 0 {
+                    Rectangle().fill(KedvioTheme.hairline).frame(height: KedvioTheme.Stroke.separator).padding(
+                        .leading, KedvioTheme.Space.xl)
+                }
                 GeometryReader { proxy in
                     HStack {
                         SkeletonBlock(width: proxy.size.width * 0.4, height: SkeletonMetric.rowTextHeight)

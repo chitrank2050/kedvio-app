@@ -38,8 +38,6 @@ final class SetupState: ObservableObject {
     @Published var installIssue: String?
     /// Why the last update failed; the CLI that was there still works.
     @Published private(set) var updateIssue: String?
-    /// After an install: whether a login shell finds `kedvio`. Nil until checked.
-    @Published private(set) var onPath: Bool?
 
     private let readers: SetupReaders
 
@@ -107,12 +105,6 @@ final class SetupState: ObservableObject {
     /// Setup turned an agent on, so the gate no longer holds the window.
     func agentTurnedOn() { noAgentAtLaunch = false }
 
-    /// Whether a login shell finds the CLI, for a CLI that was already there.
-    func checkPath() async {
-        guard cli != nil else { return }
-        onPath = await CLIInstaller.onShellPath()
-    }
-
     func install() async -> Bool {
         installing = true
         defer { installing = false }
@@ -120,7 +112,6 @@ final class SetupState: ObservableObject {
             _ = try await Task.detached(priority: .userInitiated) { try CLIInstaller.install() }.value
             installIssue = nil
             await refresh()
-            onPath = await CLIInstaller.onShellPath()
             return true
         } catch {
             installIssue = CLIMessage.text(for: error)
@@ -129,11 +120,11 @@ final class SetupState: ObservableObject {
     }
 
     /// Replaces an older CLI with the app's own; history and tools stay.
-    func update(replacing version: String) async {
+    func update() async {
         installing = true
         defer { installing = false }
         do {
-            try await Task.detached(priority: .userInitiated) { try CLIInstaller.update(replacing: version) }.value
+            try await Task.detached(priority: .userInitiated) { try CLIInstaller.update() }.value
             updateIssue = nil
             await refresh()
         } catch {
@@ -171,8 +162,10 @@ struct GetStartedCard: View {
     /// It leads the Overview until the first savings, RTK's included, or until it is hidden.
     /// Without a CLI it always shows: it is the page's only way forward. `events` is nil while no
     /// report has loaded; only a loaded one can say there are no savings yet.
-    nonisolated static func shows(onOverview: Bool, checked: Bool, cliInstalled: Bool, hidden: Bool,
-                                  events: Int?, saved: Int) -> Bool {
+    nonisolated static func shows(
+        onOverview: Bool, checked: Bool, cliInstalled: Bool, hidden: Bool,
+        events: Int?, saved: Int
+    ) -> Bool {
         guard onOverview, checked else { return false }
         if !cliInstalled { return true }
         return !hidden && events == 0 && saved == 0
@@ -184,29 +177,37 @@ struct GetStartedCard: View {
                 header
                 if setup.cli == nil {
                     divider
-                    GetStartedRow(symbol: "terminal", title: "The kedvio command is missing",
-                                  subtitle: "Overview reads everything through it.") {
+                    GetStartedRow(
+                        symbol: "terminal", title: "The kedvio command is missing",
+                        subtitle: "Overview reads everything through it."
+                    ) {
                         Button("Finish setup") { FirstRunGate.open() }.buttonStyle(.kedvioPrimary)
                     }
                 } else {
                     if setup.agentsOn?.isEmpty == true {
                         divider
-                        GetStartedRow(symbol: "bolt", title: "No agent is on",
-                                      subtitle: "Savings come from an agent's commands.") {
+                        GetStartedRow(
+                            symbol: "bolt", title: "No agent is on",
+                            subtitle: "Savings come from an agent's commands."
+                        ) {
                             Button("Open Optimizer") { workspace.section = .optimizer }.buttonStyle(.kedvioPrimary)
                         }
                     }
                     if setup.recording == false {
                         divider
-                        GetStartedRow(symbol: "chart.bar.xaxis", title: "Record savings is off",
-                                      subtitle: "Without it, Overview has nothing to show.") {
+                        GetStartedRow(
+                            symbol: "chart.bar.xaxis", title: "Record savings is off",
+                            subtitle: "Without it, Overview has nothing to show."
+                        ) {
                             Button("Turn on") { sheet.recordingReview = RecordingChange(enabled: true) }
                                 .buttonStyle(.kedvioPrimary)
                         }
                     }
                     divider
-                    GetStartedRow(symbol: "shippingbox", title: "Add tools", optional: true,
-                                  subtitle: "Map, Outline and more, set up per agent.") {
+                    GetStartedRow(
+                        symbol: "shippingbox", title: "Add tools", optional: true,
+                        subtitle: "Map, Outline and more, set up per agent."
+                    ) {
                         Button("Open Tools") { workspace.section = .tools }.buttonStyle(.kedvioSecondary)
                     }
                 }
@@ -240,7 +241,9 @@ struct GetStartedCard: View {
             }
             Spacer(minLength: KedvioTheme.Space.l)
             if setup.cli != nil {
-                Button { hidden = true } label: {
+                Button {
+                    hidden = true
+                } label: {
                     Image(systemName: "xmark").font(KedvioFont.glyphSmall)
                 }
                 .buttonStyle(.kedvioGhostSmall)

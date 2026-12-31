@@ -29,8 +29,10 @@ enum ToolsLogic {
     /// switched off everywhere, then those not set up; each keeps the catalogue's order.
     nonisolated static func groups(_ tools: [Tool]) -> (table: [Tool], switchedOff: [Tool], notSetUp: [Tool]) {
         let idle = tools.filter { !$0.isActive && !$0.states.values.contains(.unknown) }
-        return (tools.filter { $0.isActive || $0.states.values.contains(.unknown) },
-                idle.filter { !$0.disabled.isEmpty }, idle.filter(\.disabled.isEmpty))
+        return (
+            tools.filter { $0.isActive || $0.states.values.contains(.unknown) },
+            idle.filter { !$0.disabled.isEmpty }, idle.filter(\.disabled.isEmpty)
+        )
     }
 
     /// A plugin Kedvio installed that every client has since dropped. Only plugins can be told apart
@@ -47,7 +49,8 @@ enum ToolsLogic {
             Client.allCases.filter { tool.states[$0] == state && !tool.disabled.contains($0) }
                 .map(\.rawValue).formatted(.list(type: .and))
         }
-        let unreadable = names(.unknown), changed = names(.drifted)
+        let unreadable = names(.unknown)
+        let changed = names(.drifted)
         return !unreadable.isEmpty ? "Can't read " + unreadable : !changed.isEmpty ? "Changed in " + changed : nil
     }
 
@@ -55,8 +58,10 @@ enum ToolsLogic {
     nonisolated static func attention(_ tools: [Tool]) -> (count: Int, note: String) {
         let problems = tools.filter { problem($0) != nil }
         let updates = tools.filter { version($0).newer != nil }
-        let parts = [problems.isEmpty ? nil : "\(problems.count) changed, missing or unreadable",
-                     updates.isEmpty ? nil : "\(updates.count) update\(updates.count == 1 ? "" : "s")"].compactMap { $0 }
+        let parts = [
+            problems.isEmpty ? nil : "\(problems.count) changed, missing or unreadable",
+            updates.isEmpty ? nil : "\(updates.count) update\(updates.count == 1 ? "" : "s")",
+        ].compactMap { $0 }
         return (Set((problems + updates).map(\.id)).count, parts.isEmpty ? "No changes or updates" : parts.joined(separator: ", "))
     }
 
@@ -78,14 +83,19 @@ enum ToolsLogic {
     /// The version beside a tool's name (installed, else recorded, else the catalogue's), and the
     /// newer catalogue version when there is one.
     nonisolated static func version(_ tool: Tool) -> (text: String?, newer: String?) {
-        (tool.currentVersion ?? tool.recordedVersion ?? tool.catalogVersion,
-         isNewer(tool.catalogVersion, than: tool.currentVersion) ? tool.catalogVersion : nil)
+        (
+            tool.currentVersion ?? tool.recordedVersion ?? tool.catalogVersion,
+            isNewer(tool.catalogVersion, than: tool.currentVersion) ? tool.catalogVersion : nil
+        )
     }
 
     /// A strip's line: what the tool does, and its update, which has no version column there.
     nonisolated static func stripText(_ tool: Tool) -> String {
-        [isLost(tool) ? "Kedvio installed it, but no client has it now" : tool.role ?? tool.name, version(tool).newer.map { "\($0) is available" }]
-            .compactMap { $0 }.joined(separator: " · ")
+        [
+            isLost(tool) ? "Kedvio installed it, but no client has it now" : tool.role ?? tool.name,
+            version(tool).newer.map { "\($0) is available" },
+        ]
+        .compactMap { $0 }.joined(separator: " · ")
     }
 
     /// The strict CLI version: the first dotted number in `kedvio --version`'s line
@@ -139,7 +149,8 @@ enum ToolsLogic {
         let several = clients.count > 1
         return CommandAction(
             title: "\(title) \(tool.shortName) in \(names)",
-            detail: on ? "New sessions load its tools again."
+            detail: on
+                ? "New sessions load its tools again."
                 : "It stays installed. New sessions stop loading its tools, which saves context tokens.",
             arguments: ["mcp", on ? "enable" : "disable", tool.id] + (several ? [] : clients.flatMap { ["--client", $0.coreID] }),
             confirmTitle: title)
@@ -270,8 +281,11 @@ struct ToolsView: View {
             let groups = ToolsLogic.groups(catalogue)
             let usage = Dictionary(uniqueKeysWithValues: catalogue.compactMap { tool in self.usage(tool).map { (tool.id, $0) } })
             if groups.table.isEmpty {
-                EmptyCard("No tools in use", detail: groups.notSetUp.isEmpty
-                          ? "Every tool is switched off. Turn one on below." : "Set one up in a client and it appears here.") {
+                EmptyCard(
+                    "No tools in use",
+                    detail: groups.notSetUp.isEmpty
+                        ? "Every tool is switched off. Turn one on below." : "Set one up in a client and it appears here."
+                ) {
                     if ToolsLogic.canAdd(catalogue, sample: state.sample) {
                         Button("Add tools") { state.sheet = .add([]) }.buttonStyle(.kedvioPrimary)
                     }
@@ -288,8 +302,10 @@ struct ToolsView: View {
                     table(groups.table, usage)
                 }
             }
-            ForEach(groups.notSetUp.filter(ToolsLogic.isLost) + groups.switchedOff
-                    + groups.notSetUp.filter { !ToolsLogic.isLost($0) }) { strip($0).id($0.id) }
+            ForEach(
+                groups.notSetUp.filter(ToolsLogic.isLost) + groups.switchedOff
+                    + groups.notSetUp.filter { !ToolsLogic.isLost($0) }
+            ) { strip($0).id($0.id) }
         }
     }
 
@@ -306,21 +322,29 @@ struct ToolsView: View {
         let clients = Client.allCases.filter { client in used.contains { $0.isActive(in: client) } }
         let attention = ToolsLogic.attention(catalogue)
         let notSetUp = groups.notSetUp.filter { !ToolsLogic.isLost($0) }.count
-        let idle = [groups.switchedOff.isEmpty ? nil : "\(groups.switchedOff.count) switched off",
-                    notSetUp == 0 ? nil : "\(notSetUp) not set up"].compactMap { $0 }
+        let idle = [
+            groups.switchedOff.isEmpty ? nil : "\(groups.switchedOff.count) switched off",
+            notSetUp == 0 ? nil : "\(notSetUp) not set up",
+        ].compactMap { $0 }
         let rtk = usage["rtk"]
         return [
-            KPICell("Tools in use", value: used.count.usFormatted(), note: idle.isEmpty ? "Every tool Kedvio offers" : idle.joined(separator: ", ")),
-            KPICell("Tokens saved by RTK", value: rtk.map { saved($0.saved ?? 0) },
-                    note: rtk.map { "\($0.runs.usFormatted()) \($0.runs == 1 ? "command" : "commands")" } ?? "Nothing read yet",
-                    valueTint: (rtk?.saved ?? 0) > 0 ? KedvioTheme.signal : nil, help: "Open Compression") {
+            KPICell(
+                "Tools in use", value: used.count.usFormatted(),
+                note: idle.isEmpty ? "Every tool Kedvio offers" : idle.joined(separator: ", ")),
+            KPICell(
+                "Tokens saved by RTK", value: rtk.map { saved($0.saved ?? 0) },
+                note: rtk.map { "\($0.runs.usFormatted()) \($0.runs == 1 ? "command" : "commands")" } ?? "Nothing read yet",
+                valueTint: (rtk?.saved ?? 0) > 0 ? KedvioTheme.signal : nil, help: "Open Compression"
+            ) {
                 dashboard.navigate(to: .compression)
                 state.section = .activity
             },
-            KPICell("Clients covered", value: clients.count.usFormatted(),
-                    note: clients.map(\.rawValue).joined(separator: ", ")),
-            KPICell("Need attention", value: attention.count.usFormatted(), note: attention.note,
-                    valueTint: attention.count > 0 ? KedvioTheme.warning : nil),
+            KPICell(
+                "Clients covered", value: clients.count.usFormatted(),
+                note: clients.map(\.rawValue).joined(separator: ", ")),
+            KPICell(
+                "Need attention", value: attention.count.usFormatted(), note: attention.note,
+                valueTint: attention.count > 0 ? KedvioTheme.warning : nil),
         ]
     }
 
@@ -408,18 +432,23 @@ struct ToolsView: View {
                     Text(version.text ?? "—").font(KedvioFont.caption)
                         .foregroundStyle(version.newer == nil ? KedvioTheme.inkSecondary : KedvioTheme.warning)
                         .frame(width: Column.tokens, alignment: .trailing)
-                        .help(version.newer.map { "\($0) is available" }
-                              ?? (tool.currentVersion == nil && tool.recordedVersion != nil
-                                  ? "The version Kedvio installed. The client may have updated it since." : ""))
+                        .help(
+                            version.newer.map { "\($0) is available" }
+                                ?? (tool.currentVersion == nil && tool.recordedVersion != nil
+                                    ? "The version Kedvio installed. The client may have updated it since." : ""))
                 }
             }
             .lineLimit(1)
             .frame(height: KedvioTheme.Metric.tableRowTall)
         }
         .help(open ? "Hide clients" : "Show clients")
-        .accessibilityLabel([tool.shortName, ToolsLogic.problem(tool), "on in " + on.map(\.rawValue).formatted(.list(type: .and)),
-                             usage.map { "\($0.runs) runs" }, version.text.map { "version " + $0 }]
-            .compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel(
+            [
+                tool.shortName, ToolsLogic.problem(tool), "on in " + on.map(\.rawValue).formatted(.list(type: .and)),
+                usage.map { "\($0.runs) runs" }, version.text.map { "version " + $0 },
+            ]
+            .compactMap { $0 }.joined(separator: ", ")
+        )
         .accessibilityValue(open ? "Expanded" : "Collapsed")
         .accessibilityHint("Shows or hides its clients")
     }
@@ -468,9 +497,13 @@ struct ToolsView: View {
         .rowActions(width: 72)
         // One block that fades in once the rows below have moved, and out before they move back,
         // so the lines never draw over the next row mid-animation.
-        .transition(reduceMotion ? .identity : .asymmetric(
-            insertion: .opacity.animation(.easeOut(duration: 0.12).delay(0.12)),
-            removal: .opacity.animation(.easeOut(duration: 0.06))))
+        .transition(
+            reduceMotion
+                ? .identity
+                : .asymmetric(
+                    insertion: .opacity.animation(.easeOut(duration: 0.12).delay(0.12)),
+                    removal: .opacity.animation(.easeOut(duration: 0.06)))
+        )
         .clipped()
     }
 
@@ -557,8 +590,10 @@ struct ToolsView: View {
         let off = !tool.disabled.isEmpty
         let turnOn = ToolsLogic.turnOnClients(tool)
         let pill = ToolsLogic.isLost(tool) ? StatusPill(.warn, "Missing") : StatusPill(.neutral, off ? "Switched off" : "Not set up")
-        return ClientStrip(name: tool.shortName, symbol: tool.workspaceSymbol,
-                           pill: pill, text: ToolsLogic.stripText(tool)) {
+        return ClientStrip(
+            name: tool.shortName, symbol: tool.workspaceSymbol,
+            pill: pill, text: ToolsLogic.stripText(tool)
+        ) {
             HStack(spacing: KedvioTheme.Space.m) {
                 if turnOn.isEmpty {
                     Menu(off ? "Turn on" : "Set up") { clientSteps(tool) }
@@ -628,7 +663,8 @@ struct ToolsView: View {
             let line = CompressionBreakdown.lines(
                 records: [], rtk: summary?.status == "available" ? summary : nil,
                 commands: sources.rtkCommands(in: report.days, rewrites: records, until: report.checkedAt) ?? [],
-                range: report.days.map(\.date)).first
+                range: report.days.map(\.date)
+            ).first
             return Usage(runs: line?.runs ?? 0, saved: line?.saved ?? 0, noun: "commands", kind: .commands)
         }
         let folds = records.filter { !$0.isHook && !$0.isRTKCommand && $0.toolName.lowercased() == key }

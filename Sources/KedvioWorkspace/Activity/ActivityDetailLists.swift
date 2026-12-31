@@ -27,11 +27,15 @@ struct ActivityTotalList: View {
                     .monospacedDigit()
                     .padding(.horizontal, KedvioTheme.Metric.cardPadding).padding(.bottom, 12)
                     divider
-                    source("Output folding", detail: "Kedvio ledger · \(totals.eventCount.usFormatted()) events", value: ledger, total: total,
-                           color: KedvioTheme.series[0])
+                    source(
+                        "Output folding", detail: "Kedvio ledger · \(totals.eventCount.usFormatted()) events", value: ledger, total: total,
+                        color: KedvioTheme.series[0])
                     divider
-                    source("RTK commands", detail: "RTK's ledger · " + (totals.rtkSummary.totalCommands.map { "\($0.usFormatted()) commands" } ?? "commands unavailable"),
-                           value: rtk, total: total, color: KedvioTheme.series[1])
+                    source(
+                        "RTK commands",
+                        detail: "RTK's ledger · "
+                            + (totals.rtkSummary.totalCommands.map { "\($0.usFormatted()) commands" } ?? "commands unavailable"),
+                        value: rtk, total: total, color: KedvioTheme.series[1])
                 }
             } else {
                 Text(sources == nil ? "Reading totals…" : "Source totals unavailable")

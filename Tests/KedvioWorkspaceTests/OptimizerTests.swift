@@ -1,20 +1,21 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 @Suite struct OptimizerTests {
     /// Captured from `kedvio optimize status` (0.4.14), with the paths shortened.
     private let sample = """
-    Kedvio 0.4.14 · /usr/local/bin/kedvio
-    State: /Users/me/Library/Application Support/Kedvio
-    Output optimizer opt-in marker: present (experimental)
-    claude / output_hook: Drifted · enablement: enabled · Owned hook requires explicit rebinding to the selected core
-    codex / managed_guidance: Configured · enablement: enabled · Managed guidance matches; agent use is not observed
-    opencode / output_plugin: NotConfigured · enablement: enabled · No managed output plugin found
-    claude / scoped_mcp: NotConfigured · enablement: unavailable · Scoped server configuration only; client invocation, authentication and activity are not established
-    vscode / scoped_mcp: NotConfigured · enablement: unavailable · Scoped server configuration only; client invocation, authentication and activity are not established
-    Configuration is not proof of activity. Collection consent is independent.
-    """
+        Kedvio 0.4.14 · /usr/local/bin/kedvio
+        State: /Users/me/Library/Application Support/Kedvio
+        Output optimizer opt-in marker: present (experimental)
+        claude / output_hook: Drifted · enablement: enabled · Owned hook requires explicit rebinding to the selected core
+        codex / managed_guidance: Configured · enablement: enabled · Managed guidance matches; agent use is not observed
+        opencode / output_plugin: NotConfigured · enablement: enabled · No managed output plugin found
+        claude / scoped_mcp: NotConfigured · enablement: unavailable · Scoped server configuration only; client invocation, authentication and activity are not established
+        vscode / scoped_mcp: NotConfigured · enablement: unavailable · Scoped server configuration only; client invocation, authentication and activity are not established
+        Configuration is not proof of activity. Collection consent is independent.
+        """
 
     @Test func parsesEnabledAndDisabled() throws {
         let report = try OptimizerReport.parse(sample)
@@ -30,10 +31,11 @@ import Testing
     }
 
     @Test func markerAbsentAndSnakeCaseStates() throws {
-        let report = try OptimizerReport.parse("""
-        Output optimizer opt-in marker: absent
-        codex / managed_guidance: not_configured · enablement: enabled
-        """)
+        let report = try OptimizerReport.parse(
+            """
+            Output optimizer opt-in marker: absent
+            codex / managed_guidance: not_configured · enablement: enabled
+            """)
         #expect(!report.markerPresent)
         #expect(report.mechanisms.first?.state == .notConfigured)
         #expect(report.mechanisms.first?.detail == "")
@@ -66,8 +68,11 @@ import Testing
 
     @Test func cardsNameThePathAndTheState() throws {
         let rows = OptimizerClientRow.rows(try OptimizerReport.parse(sample))
-        #expect(rows.map(\.flow) == [["Command", "Instructions", "Codex"], ["Bash", "Hook", "Claude Code"],
-                                      ["Command", "Plugin", "OpenCode"]])
+        #expect(
+            rows.map(\.flow) == [
+                ["Command", "Instructions", "Codex"], ["Bash", "Hook", "Claude Code"],
+                ["Command", "Plugin", "OpenCode"],
+            ])
         #expect(rows.map(\.word) == ["On", "Changed", "Not set up"])
         #expect(rows[2].summary == "A plugin would fold long command output")
     }
@@ -75,9 +80,10 @@ import Testing
     @Test func foldsPerClientMatchCompression() {
         let day = Calendar.current.startOfDay(for: .now)
         func fold(_ client: String, _ input: Int, _ output: Int, failed: Bool = false) -> RecordedEvent {
-            RecordedEvent(timestamp: day.addingTimeInterval(3_600), client: client, source: "fold", tool: "bash",
-                          inputBytes: input, measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: output,
-                          failedOpen: failed)
+            RecordedEvent(
+                timestamp: day.addingTimeInterval(3_600), client: client, source: "fold", tool: "bash",
+                inputBytes: input, measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: output,
+                failedOpen: failed)
         }
         let records = [fold("codex", 4_000, 400), fold("claude", 8_000, 800, failed: true)]
         let all = OptimizerFolds.of(records, range: [day])

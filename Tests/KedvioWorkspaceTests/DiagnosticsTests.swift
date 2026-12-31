@@ -1,24 +1,25 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 @Suite struct BenchmarkReportTests {
     private let sample = """
-    Kedvio Performance Benchmark
-    Local measurements; synthetic compression candidate only, no client output is processed.
+        Kedvio Performance Benchmark
+        Local measurements; synthetic compression candidate only, no client output is processed.
 
-    status command: p50=10.776 ms, p95=10.852 ms
-    plan command: p50=4.732 ms, p95=4.793 ms
-    non-document hook: total p50/p95=4.693/6.178 ms, added-over-control p50/p95=1.565/4.226 ms
-    synthetic shell-output folding candidate (bytes, not token estimates):
-      repetitive: input=5120 B, candidate=100 B, reduced=5020 B (98.0%), transform p50/p95=0.001/0.001 ms
-      unique: input=2624 B, candidate=2624 B, reduced=0 B (0.0%), transform p50/p95=0.002/0.002 ms
-    experimental Claude hook (spawned process & in-process handler; offline synthetic payloads):
-      repetitive: stdout reduction=5020 B (98.0%), in-process added p50/p95=9.908/10.245 ms, spawned process enabled p50/p95=13.855/15.380 ms
-      mixed: stdout reduction=860 B (60.8%), in-process added p50/p95=9.982/10.737 ms, spawned process enabled p50/p95=13.882/16.405 ms
-    metrics ledger (append/read/prune):
-      10000 events (1840031 bytes): append p50/p95=29.261/29.646 ms, read=21.131/21.515 ms, prune=48.137/49.128 ms
-    """
+        status command: p50=10.776 ms, p95=10.852 ms
+        plan command: p50=4.732 ms, p95=4.793 ms
+        non-document hook: total p50/p95=4.693/6.178 ms, added-over-control p50/p95=1.565/4.226 ms
+        synthetic shell-output folding candidate (bytes, not token estimates):
+          repetitive: input=5120 B, candidate=100 B, reduced=5020 B (98.0%), transform p50/p95=0.001/0.001 ms
+          unique: input=2624 B, candidate=2624 B, reduced=0 B (0.0%), transform p50/p95=0.002/0.002 ms
+        experimental Claude hook (spawned process & in-process handler; offline synthetic payloads):
+          repetitive: stdout reduction=5020 B (98.0%), in-process added p50/p95=9.908/10.245 ms, spawned process enabled p50/p95=13.855/15.380 ms
+          mixed: stdout reduction=860 B (60.8%), in-process added p50/p95=9.982/10.737 ms, spawned process enabled p50/p95=13.882/16.405 ms
+        metrics ledger (append/read/prune):
+          10000 events (1840031 bytes): append p50/p95=29.261/29.646 ms, read=21.131/21.515 ms, prune=48.137/49.128 ms
+        """
 
     @Test func readsTimingsFixturesAndLedger() throws {
         let report = try BenchmarkReport.parse(sample)
@@ -79,15 +80,15 @@ import Testing
     }
 
     private let failing = #"""
-    {"clients":[{"id":"claude","name":"Claude Code CLI","version":"2.1.325","detected":true},
-                {"id":"opencode","name":"OpenCode CLI","version":null,"detected":false}],
-     "runtimes":[{"name":"python","installed":true,"version":"Python 3.12.1","healthy":true},
-                 {"name":"node","installed":false,"version":null,"healthy":false}],
-     "tools":[{"id":"rtk","name":"RTK","installed":true,"version":"0.9.1","healthy":false},
-              {"id":"context7","name":"Context7","installed":true,"version":"4.0.6","healthy":true}],
-     "issues":[{"tool_id":"rtk","description":"RTK Codex MCP entry missing from config (codex_mcp) [repairable]","kind":"Missing","repairable":true},
-               {"tool_id":"transcripts","description":"Claude Code 2.2 transcripts changed shape","kind":"Unverified"}]}
-    """#
+        {"clients":[{"id":"claude","name":"Claude Code CLI","version":"2.1.325","detected":true},
+                    {"id":"opencode","name":"OpenCode CLI","version":null,"detected":false}],
+         "runtimes":[{"name":"python","installed":true,"version":"Python 3.12.1","healthy":true},
+                     {"name":"node","installed":false,"version":null,"healthy":false}],
+         "tools":[{"id":"rtk","name":"RTK","installed":true,"version":"0.9.1","healthy":false},
+                  {"id":"context7","name":"Context7","installed":true,"version":"4.0.6","healthy":true}],
+         "issues":[{"tool_id":"rtk","description":"RTK Codex MCP entry missing from config (codex_mcp) [repairable]","kind":"Missing","repairable":true},
+                   {"tool_id":"transcripts","description":"Claude Code 2.2 transcripts changed shape","kind":"Unverified"}]}
+        """#
 
     @Test func groupsChecksWorstFirst() throws {
         let sections = DoctorSummary.sections(try report(failing))
@@ -103,11 +104,13 @@ import Testing
     }
 
     @Test func oldStoredOutputsAreANoteNotABrokenTool() throws {
-        let sections = DoctorSummary.sections(try report(#"""
-        {"clients":[],"runtimes":[],"tools":[],"issues":[
-          {"tool_id":"artifacts","component":"store","kind":"ConfigDrift","repairable":true,
-           "description":"Artifact store has 4 artifacts older than 7 days"}]}
-        """#))
+        let sections = DoctorSummary.sections(
+            try report(
+                #"""
+                {"clients":[],"runtimes":[],"tools":[],"issues":[
+                  {"tool_id":"artifacts","component":"store","kind":"ConfigDrift","repairable":true,
+                   "description":"Artifact store has 4 artifacts older than 7 days"}]}
+                """#))
         #expect(sections.first { $0.category == .tools }?.checks.isEmpty == true)
         let check = try #require(sections.first { $0.category == .recording }?.checks.first)
         #expect(check.status == .warning)
@@ -121,8 +124,10 @@ import Testing
     }
 
     @Test func damagedOutputLimitsOpenSettings() throws {
-        let limits = #"{"tool_id":"artifacts","component":"limits","kind":"ConfigDrift","repairable":false,"description":"The saved limits in /r can't be read"}"#
-        let store = #"{"tool_id":"artifacts","component":"store","kind":"ConfigDrift","repairable":true,"description":"Artifact store has 1 artifact older than 7 days"}"#
+        let limits =
+            #"{"tool_id":"artifacts","component":"limits","kind":"ConfigDrift","repairable":false,"description":"The saved limits in /r can't be read"}"#
+        let store =
+            #"{"tool_id":"artifacts","component":"store","kind":"ConfigDrift","repairable":true,"description":"Artifact store has 1 artifact older than 7 days"}"#
         for issues in [limits, limits + "," + store] {
             let sections = DoctorSummary.sections(try report(#"{"clients":[],"runtimes":[],"tools":[],"issues":[\#(issues)]}"#))
             let check = try #require(sections.first { $0.category == .recording }?.checks.first)
@@ -141,8 +146,10 @@ import Testing
         #expect(line.kind == .danger)
         #expect(line.title == "1 tool needs a repair")
         #expect(line.detail == "RTK")
-        let calm = [DoctorSection(category: .clients, checks: [DoctorCheck(id: "c", name: "Codex", status: .passed)]),
-                    DoctorSection(category: .tools, checks: [DoctorCheck(id: "t", name: "Serena", status: .off)])]
+        let calm = [
+            DoctorSection(category: .clients, checks: [DoctorCheck(id: "c", name: "Codex", status: .passed)]),
+            DoctorSection(category: .tools, checks: [DoctorCheck(id: "t", name: "Serena", status: .off)]),
+        ]
         let ok = DoctorSummary.headline(calm)
         #expect(ok.title == "Everything checks out")
         #expect(ok.detail == "1 of 1 clients · 0 of 0 runtimes · 0 tools on, 1 off")
@@ -151,8 +158,9 @@ import Testing
     @Test func repairIsScoped() throws {
         let sections = DoctorSummary.sections(try report(failing))
         let check = try #require(sections[2].checks.first)
-        let rtk = Tool(id: "rtk", name: "RTK", states: [.codex: .configured, .claude: .configured],
-                       supportedActions: [.repair])
+        let rtk = Tool(
+            id: "rtk", name: "RTK", states: [.codex: .configured, .claude: .configured],
+            supportedActions: [.repair])
         let fix = DoctorFix.make(for: check, catalogue: [rtk])
         guard case .tool(let request) = fix.review else {
             Issue.record("Expected a reviewed tool change, got \(fix)")
@@ -179,8 +187,9 @@ import Testing
             Issue.record("Expected Open Tools")
             return
         }
-        let manual = DoctorCheck(id: "tool:x", name: "X", status: .failed, toolID: "x",
-                                 issues: [.init(toolID: "x", description: "X config is invalid", repairable: false)])
+        let manual = DoctorCheck(
+            id: "tool:x", name: "X", status: .failed, toolID: "x",
+            issues: [.init(toolID: "x", description: "X config is invalid", repairable: false)])
         guard case .byHand = DoctorFix.make(for: manual, catalogue: []) else {
             Issue.record("Expected a fix by hand")
             return
@@ -191,19 +200,19 @@ import Testing
 @Suite struct ClientIntegrationsDecoding {
     @Test func decodesClientIntegrations() throws {
         let sample = #"""
-        {"schema":1,"core_version":"0.4.14","executable":"/tmp/kedvio","root":"/tmp/Kedvio","management_schema":1,
-         "management_actions":["install-core","repair-tool"],"operations":[],"cache_schema":1,
-         "integrations":[
-          {"client":"claude","mechanism":"output_hook","status":"drifted","enabled":true,"reconfigurable":true,
-           "reason":"Owned hook requires explicit rebinding to the selected core","activity":null,
-           "supported_actions":["enable-optimizer","disable-optimizer"]},
-          {"client":"codex","mechanism":"managed_guidance","status":"configured","enabled":true,"reconfigurable":false,
-           "reason":"Managed guidance matches; agent use is not observed","activity":null,
-           "supported_actions":["enable-optimizer","disable-optimizer"]},
-          {"client":"vscode","mechanism":"scoped_mcp","status":"not_configured","enabled":null,"reconfigurable":false,
-           "reason":"Scoped server configuration only","activity":null,"supported_actions":["connect-mcp"]}],
-         "consent":{"ordinary":"enabled","claude":"unavailable","codex":"not_enabled"}}
-        """#
+            {"schema":1,"core_version":"0.4.14","executable":"/tmp/kedvio","root":"/tmp/Kedvio","management_schema":1,
+             "management_actions":["install-core","repair-tool"],"operations":[],"cache_schema":1,
+             "integrations":[
+              {"client":"claude","mechanism":"output_hook","status":"drifted","enabled":true,"reconfigurable":true,
+               "reason":"Owned hook requires explicit rebinding to the selected core","activity":null,
+               "supported_actions":["enable-optimizer","disable-optimizer"]},
+              {"client":"codex","mechanism":"managed_guidance","status":"configured","enabled":true,"reconfigurable":false,
+               "reason":"Managed guidance matches; agent use is not observed","activity":null,
+               "supported_actions":["enable-optimizer","disable-optimizer"]},
+              {"client":"vscode","mechanism":"scoped_mcp","status":"not_configured","enabled":null,"reconfigurable":false,
+               "reason":"Scoped server configuration only","activity":null,"supported_actions":["connect-mcp"]}],
+             "consent":{"ordinary":"enabled","claude":"unavailable","codex":"not_enabled"}}
+            """#
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let report = try decoder.decode(ClientIntegrations.self, from: Data(sample.utf8))

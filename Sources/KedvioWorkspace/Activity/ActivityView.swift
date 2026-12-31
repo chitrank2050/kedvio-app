@@ -24,8 +24,11 @@ final class ActivityState: ObservableObject {
     func refresh(ifNeeded: Bool = false) async {
         guard !loading else { return }
         if ifNeeded, !failed, let report,
-           Calendar.current.isDateInToday(report.checkedAt),
-           Date.now.timeIntervalSince(report.checkedAt) < 300 { return }
+            Calendar.current.isDateInToday(report.checkedAt),
+            Date.now.timeIntervalSince(report.checkedAt) < 300
+        {
+            return
+        }
         loading = true
         defer { loading = false }
         do {

@@ -42,8 +42,9 @@ struct ContextAdvice: Equatable {
         if extra <= Self.worthwhile {
             self.init(.lean, now: now, limit: now ?? Int(curve.leanest))
         } else {
-            self.init(.leaner, now: now, better: Int(curve.leanest), fewer: extra / (1 + extra),
-                      tokens: Int(compaction.leanestCost * extra), limit: Int(curve.leanest))
+            self.init(
+                .leaner, now: now, better: Int(curve.leanest), fewer: extra / (1 + extra),
+                tokens: Int(compaction.leanestCost * extra), limit: Int(curve.leanest))
         }
     }
 
@@ -72,7 +73,11 @@ struct ContextRecommendations: View {
         let compared = clients.filter { advice[$0]?.compares == true }
         let primary = compared.first { advice[$0]?.verdict == .leaner }
         if compared.count == 2 {
-            AdaptivePair { card(compared[0], advice, primary) } trailing: { card(compared[1], advice, primary) }
+            AdaptivePair {
+                card(compared[0], advice, primary)
+            } trailing: {
+                card(compared[1], advice, primary)
+            }
         } else if let only = compared.first {
             card(only, advice, primary, wide: true)
         }
@@ -95,19 +100,24 @@ struct ContextRecommendations: View {
         }
     }
 
-    @ViewBuilder private func card(_ client: TranscriptClient, _ advice: [TranscriptClient: ContextAdvice],
-                                   _ primary: TranscriptClient?, wide: Bool = false) -> some View {
+    @ViewBuilder private func card(
+        _ client: TranscriptClient, _ advice: [TranscriptClient: ContextAdvice],
+        _ primary: TranscriptClient?, wide: Bool = false
+    ) -> some View {
         if let own = advice[client], let insight = state.readings[client]?.insight, let compaction = insight.compaction {
-            AdviceCard(client: client, advice: own, insight: insight, compaction: compaction, days: state.days,
-                       primary: client == primary, wide: wide) { state.consent = TranscriptChange(client: client, enabled: false) }
+            AdviceCard(
+                client: client, advice: own, insight: insight, compaction: compaction, days: state.days,
+                primary: client == primary, wide: wide
+            ) { state.consent = TranscriptChange(client: client, enabled: false) }
         }
     }
 
     private func strip(_ client: TranscriptClient, _ advice: ContextAdvice?) -> some View {
         let reading = state.readings[client]
-        let words = Self.unread(advice, hasSessions: reading?.insight.analysis.points.isEmpty == false, issue: reading?.issue,
-                                remaining: reading?.remaining, kept: (reading?.status?.accepted ?? 0) > 0,
-                                reading: reading?.provisional == true)
+        let words = Self.unread(
+            advice, hasSessions: reading?.insight.analysis.points.isEmpty == false, issue: reading?.issue,
+            remaining: reading?.remaining, kept: (reading?.status?.accepted ?? 0) > 0,
+            reading: reading?.provisional == true)
         return ClientStrip(name: client.name, pill: StatusPill(words.failed ? .danger : .neutral, words.pill), text: words.text) {
             if advice == nil {
                 if words.failed {
@@ -117,7 +127,9 @@ struct ContextRecommendations: View {
                     Button("Allow") { state.consent = TranscriptChange(client: client) }
                         .buttonStyle(.kedvioSecondary)
                         .accessibilityLabel("Allow \(client.name)")
-                        .help("You review the change first. Kedvio reads token counts\(client == .codex ? " and limits" : "") from \(client.root).")
+                        .help(
+                            "You review the change first. Kedvio reads token counts\(client == .codex ? " and limits" : "") from \(client.root)."
+                        )
                 }
             } else {
                 TurnOffButton(client: client) { state.consent = TranscriptChange(client: client, enabled: false) }
@@ -127,20 +139,26 @@ struct ContextRecommendations: View {
     }
 
     /// Why a client has no card: its state in a word or two, and a sentence.
-    nonisolated static func unread(_ advice: ContextAdvice?, hasSessions: Bool, issue: String?,
-                                   remaining: Int? = nil, kept: Bool = false, reading: Bool = false) -> (pill: String, text: String, failed: Bool) {
+    nonisolated static func unread(
+        _ advice: ContextAdvice?, hasSessions: Bool, issue: String?,
+        remaining: Int? = nil, kept: Bool = false, reading: Bool = false
+    ) -> (pill: String, text: String, failed: Bool) {
         guard let advice else {
             return issue.map { ("Couldn't read", $0, true) }
                 ?? (kept ? ("Off", "Not read any more. Counts read before are kept; allow to carry on from there.", false) : nil)
                 ?? ("Not read yet", "Allow to find its leanest auto-compact window. Numbers only, never what was written.", false)
         }
         if advice.verdict == .belowRange {
-            return ("Can't compare", "Compacts at \(KedvioFormat.compact(advice.now ?? 0)), smaller than any window Kedvio can replay.", false)
+            return (
+                "Can't compare", "Compacts at \(KedvioFormat.compact(advice.now ?? 0)), smaller than any window Kedvio can replay.", false
+            )
         }
         // Sessions may be in what is left, so this isn't a verdict on them yet.
         if reading { return ("Reading", "Looking for new sessions…", false) }
         if let remaining {
-            return ("Still reading", "\(remaining.usFormatted()) long transcript\(remaining == 1 ? "" : "s") left. Refresh to carry on.", false)
+            return (
+                "Still reading", "\(remaining.usFormatted()) long transcript\(remaining == 1 ? "" : "s") left. Refresh to carry on.", false
+            )
         }
         return hasSessions
             ? ("Not enough yet", "Needs a session with at least three responses to compare windows.", false)
@@ -202,10 +220,12 @@ struct ContextCopy: Equatable {
 
     static func window(_ client: TranscriptClient, _ value: Int) -> ContextCopy {
         client == .claude
-            ? ContextCopy(label: "Copy /autocompact", text: "/autocompact \(value)",
-                          help: "Copies /autocompact \(value). Run it in Claude Code to save the window.")
-            : ContextCopy(label: "Copy setting", text: "model_auto_compact_token_limit = \(value)",
-                          help: "Copies model_auto_compact_token_limit = \(value) for ~/.codex/config.toml.")
+            ? ContextCopy(
+                label: "Copy /autocompact", text: "/autocompact \(value)",
+                help: "Copies /autocompact \(value). Run it in Claude Code to save the window.")
+            : ContextCopy(
+                label: "Copy setting", text: "model_auto_compact_token_limit = \(value)",
+                help: "Copies model_auto_compact_token_limit = \(value) for ~/.codex/config.toml.")
     }
 }
 
@@ -226,7 +246,8 @@ private struct AdviceCard: View {
     @StateObject private var hover = ChartHover()
 
     private var detail: String {
-        let responses = insight.analysis.points.count, sessions = ContextSessions.conversations(insight.analysis).count
+        let responses = insight.analysis.points.count
+        let sessions = ContextSessions.conversations(insight.analysis).count
         let counted = "\(responses.usFormatted()) response\(responses == 1 ? "" : "s")"
         // Beside the pill and Turn off, a narrow card has room for the responses only.
         return layout != .wide ? counted : "\(counted) · \(sessions.usFormatted()) session\(sessions == 1 ? "" : "s")"
@@ -243,13 +264,20 @@ private struct AdviceCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ClientHeader(name: client.name, detail: detail) {
-                StatusPill(.ok, advice.verdict == .lean ? "Already lean" : "\(max(1, Int((advice.fewer * 100).rounded())))% fewer" + (layout == .wide ? " tokens" : ""))
+                StatusPill(
+                    .ok,
+                    advice.verdict == .lean
+                        ? "Already lean" : "\(max(1, Int((advice.fewer * 100).rounded())))% fewer" + (layout == .wide ? " tokens" : ""))
                 TurnOffButton(client: client, action: turnOff)
             }
             CardRule()
             if wide, layout == .wide {
                 HStack(alignment: .top, spacing: KedvioTheme.Space.xxxl) {
-                    VStack(alignment: .leading, spacing: 12) { summary; cache; sentence }.frame(width: 300, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 12) {
+                        summary
+                        cache
+                        sentence
+                    }.frame(width: 300, alignment: .leading)
                     curve
                 }
             } else {
@@ -292,8 +320,9 @@ private struct AdviceCard: View {
         .help(source)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Auto-compact window")
-        .accessibilityValue("Now \(advice.now.map { KedvioFormat.compact($0) } ?? "the default")"
-                            + (advice.better.map { ", recommended \(KedvioFormat.compact($0))" } ?? ""))
+        .accessibilityValue(
+            "Now \(advice.now.map { KedvioFormat.compact($0) } ?? "the default")"
+                + (advice.better.map { ", recommended \(KedvioFormat.compact($0))" } ?? ""))
     }
 
     private var cache: some View {
@@ -338,23 +367,29 @@ private struct AdviceCard: View {
 
     private var readout: String {
         let curve = compaction.curve
-        guard let index = hover.index, curve.values.indices.contains(index) else { return "Fewest at \(KedvioFormat.compact(Int(curve.leanest)))" }
+        guard let index = hover.index, curve.values.indices.contains(index) else {
+            return "Fewest at \(KedvioFormat.compact(Int(curve.leanest)))"
+        }
         let extra = curve.extra[index]
-        return KedvioFormat.compact(Int(curve.values[index])) + ": " + (extra <= 0 ? "fewest tokens" : "+" + ContextFormat.percent(extra) + " tokens")
+        return KedvioFormat.compact(Int(curve.values[index])) + ": "
+            + (extra <= 0 ? "fewest tokens" : "+" + ContextFormat.percent(extra) + " tokens")
     }
 
     /// How these sessions behave, and what the estimate leaves out.
     static func sentence(_ compaction: ContextTuning.Compaction) -> String {
         let growth = "Conversations grow \(KedvioFormat.compact(compaction.growth)) tokens a response"
         let after = KedvioFormat.compact(compaction.after)
-        return growth + (compaction.assumed ? ". None compacted yet, so this assumes one leaves about \(after)." : " and a compaction leaves about \(after).")
+        return growth
+            + (compaction.assumed
+                ? ". None compacted yet, so this assumes one leaves about \(after)." : " and a compaction leaves about \(after).")
             + " What the agent forgets isn't measured."
     }
 
     /// The rest of the working, on hover.
     static func detail(_ compaction: ContextTuning.Compaction) -> String {
         let times = compaction.compactionsAtLeanest
-        var text = "At \(KedvioFormat.compact(Int(compaction.curve.leanest))) these sessions would compact \(times.usFormatted()) time\(times == 1 ? "" : "s"); they compacted \(compaction.observed.usFormatted())."
+        var text =
+            "At \(KedvioFormat.compact(Int(compaction.curve.leanest))) these sessions would compact \(times.usFormatted()) time\(times == 1 ? "" : "s"); they compacted \(compaction.observed.usFormatted())."
         if compaction.reread > 0 {
             text += " Reading back what a compaction dropped costs about \(KedvioFormat.compact(compaction.reread)) tokens."
         }
@@ -376,20 +411,25 @@ struct CacheLine: Identifiable, Equatable {
     /// Codex manages its own prompt cache, so it never has one.
     static func changes(client: TranscriptClient, insight: ContextInsight) -> [CacheLine] {
         guard client == .claude else { return [] }
-        let scopes = [("Main", insight.mainCache, insight.mainCacheSetting, "promptCacheTtl"),
-                      ("Subagents", insight.agentCache, insight.agentCacheSetting, "subagentPromptCacheTtl")]
+        let scopes = [
+            ("Main", insight.mainCache, insight.mainCacheSetting, "promptCacheTtl"),
+            ("Subagents", insight.agentCache, insight.agentCacheSetting, "subagentPromptCacheTtl"),
+        ]
         var change: [CacheLine] = []
-        for case let (scope, cache?, setting, key) in scopes {
+        for case (let scope, let cache?, let setting, let key) in scopes {
             let now = setting.flatMap(ContextTuning.Cache.Lifetime.init(rawValue:)) ?? cache.inferred
             let best = cache.leanest
             let extra = cache.extra.values.max() ?? 0
             if now != best, extra > ContextAdvice.worthwhile {
                 let line = "\"\(key)\": \"\(best.rawValue)\""
-                change.append(CacheLine(id: key,
-                                        text: now.map { "\(scope) \(name($0)) → \(name(best)), \(ContextFormat.percent(extra / (1 + extra))) fewer tokens" }
-                                            ?? "\(scope): \(name(best)) spends the fewest tokens",
-                                        help: "\(ContextFormat.percent(cache.within5)) of responses came within 5 minutes of the one before, \(ContextFormat.percent(cache.within60)) after 5 to 60 minutes.",
-                                        copy: ContextCopy(label: "Copy", text: line, help: "Copies \(line) for ~/.claude/settings.json.")))
+                change.append(
+                    CacheLine(
+                        id: key,
+                        text: now.map { "\(scope) \(name($0)) → \(name(best)), \(ContextFormat.percent(extra / (1 + extra))) fewer tokens" }
+                            ?? "\(scope): \(name(best)) spends the fewest tokens",
+                        help:
+                            "\(ContextFormat.percent(cache.within5)) of responses came within 5 minutes of the one before, \(ContextFormat.percent(cache.within60)) after 5 to 60 minutes.",
+                        copy: ContextCopy(label: "Copy", text: line, help: "Copies \(line) for ~/.claude/settings.json.")))
             }
         }
         return change
@@ -427,8 +467,10 @@ private struct ReplayCurve: View {
     private static let labelHeight: CGFloat = 18
 
     /// Centres for two labels under their marks: kept inside the width and `gap` apart.
-    nonisolated static func labels(_ best: CGFloat, _ now: CGFloat, widths: (CGFloat, CGFloat), width: CGFloat,
-                                   gap: CGFloat = 10) -> (CGFloat, CGFloat) {
+    nonisolated static func labels(
+        _ best: CGFloat, _ now: CGFloat, widths: (CGFloat, CGFloat), width: CGFloat,
+        gap: CGFloat = 10
+    ) -> (CGFloat, CGFloat) {
         var first = min(max(best, widths.0 / 2), width - widths.0 / 2)
         var second = min(max(now, widths.1 / 2), width - widths.1 / 2)
         let apart = (widths.0 + widths.1) / 2 + gap
@@ -444,8 +486,10 @@ private struct ReplayCurve: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let width = proxy.size.width, base = proxy.size.height - Self.labelHeight
-            let low = curve.values.first ?? 0, high = curve.values.last ?? 1
+            let width = proxy.size.width
+            let base = proxy.size.height - Self.labelHeight
+            let low = curve.values.first ?? 0
+            let high = curve.values.last ?? 1
             let top = max(curve.extra.max() ?? 0, 0.02)
             let x = { (value: Double) in Self.inset + CGFloat((value - low) / max(high - low, 1)) * (width - Self.inset * 2) }
             let y = { (extra: Double) in base - (base - Self.inset) * CGFloat(extra / top) }
@@ -458,19 +502,23 @@ private struct ReplayCurve: View {
             ZStack(alignment: .topLeading) {
                 Rectangle().fill(KedvioTheme.line).frame(height: KedvioTheme.Stroke.edge).offset(y: base)
                 if !lean {
-                    let from = min(best.x, nowPoint.x), to = max(best.x, nowPoint.x)
+                    let from = min(best.x, nowPoint.x)
+                    let to = max(best.x, nowPoint.x)
                     Path { path in
                         path.move(to: CGPoint(x: from, y: base))
                         for point in points where point.x >= from && point.x <= to { path.addLine(to: point) }
                         path.addLine(to: CGPoint(x: to, y: base))
                         path.closeSubpath()
                     }
-                    .fill(LinearGradient(colors: [KedvioTheme.accent.opacity(0.28), KedvioTheme.accent.opacity(0.02)],
-                                         startPoint: .top, endPoint: .bottom))
+                    .fill(
+                        LinearGradient(
+                            colors: [KedvioTheme.accent.opacity(0.28), KedvioTheme.accent.opacity(0.02)],
+                            startPoint: .top, endPoint: .bottom))
                 }
                 Path { path in path.addLines(points) }
-                    .stroke(stroke(best: best.x / max(width, 1)),
-                            style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .stroke(
+                        stroke(best: best.x / max(width, 1)),
+                        style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 if let index = hover.index, points.indices.contains(index) {
                     Rectangle().fill(KedvioTheme.inkFaint).frame(width: KedvioTheme.Stroke.edge, height: base)
                         .offset(x: points[index].x)
@@ -493,16 +541,20 @@ private struct ReplayCurve: View {
         .frame(height: 80 + Self.labelHeight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Extra tokens by auto-compact window")
-        .accessibilityValue("Fewest at \(KedvioFormat.compact(Int(curve.leanest)))"
-                            + (curve.now.map { ", now \(KedvioFormat.compact(Int($0)))" } ?? ""))
+        .accessibilityValue(
+            "Fewest at \(KedvioFormat.compact(Int(curve.leanest)))"
+                + (curve.now.map { ", now \(KedvioFormat.compact(Int($0)))" } ?? ""))
     }
 
     private func stroke(best: CGFloat) -> LinearGradient {
         guard !lean else { return LinearGradient(colors: [KedvioTheme.dataMid], startPoint: .leading, endPoint: .trailing) }
-        return LinearGradient(stops: [.init(color: KedvioTheme.signal, location: best),
-                                      .init(color: KedvioTheme.dataMid, location: min(1, best + 0.3)),
-                                      .init(color: KedvioTheme.accent, location: 1)],
-                              startPoint: .leading, endPoint: .trailing)
+        return LinearGradient(
+            stops: [
+                .init(color: KedvioTheme.signal, location: best),
+                .init(color: KedvioTheme.dataMid, location: min(1, best + 0.3)),
+                .init(color: KedvioTheme.accent, location: 1),
+            ],
+            startPoint: .leading, endPoint: .trailing)
     }
 
     private func dot(_ fill: Color, at point: CGPoint, size: CGFloat = 12) -> some View {

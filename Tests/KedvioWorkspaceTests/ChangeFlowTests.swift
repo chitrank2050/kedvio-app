@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import Testing
+
 @testable import KedvioWorkspace
 
 /// The two change sheets: what their state objects do, the copy they show, and that every reviewed
@@ -46,12 +47,15 @@ import Testing
     // MARK: Command sheet
 
     @Test func reportsFailureRecognisesNonZeroExit() async throws {
-        #expect(CommandRunState.phase(after: .failure(CLIError(.failed(status: 1), message: "No release found.")))
-            == .failed("No release found."))
+        #expect(
+            CommandRunState.phase(after: .failure(CLIError(.failed(status: 1), message: "No release found.")))
+                == .failed("No release found."))
         // A real run: exit 1 shows the CLI's own words, never the stdout that came before them.
         let cli = try fakeCLI(#"echo "Checking for updates..."; echo "Error during update: simulated failure" >&2; exit 1"#)
-        let state = CommandRunState(action: CommandAction(title: "Check", detail: "", arguments: ["update", "--check"],
-                                                          readOnly: true), executable: cli)
+        let state = CommandRunState(
+            action: CommandAction(
+                title: "Check", detail: "", arguments: ["update", "--check"],
+                readOnly: true), executable: cli)
         await state.run(state.action)
         #expect(state.phase == .failed("Simulated failure."))
         #expect(!state.isRunning)
@@ -59,8 +63,10 @@ import Testing
 
     @Test func reportsFailureIgnoresWarningsOnSuccess() async throws {
         let cli = try fakeCLI(#"echo "warning: slow mirror"; echo "error: none of this matters on exit 0"; echo "Updated 2 tools"; exit 0"#)
-        let state = CommandRunState(action: CommandAction(title: "Update", detail: "", arguments: ["update"],
-                                                          confirmTitle: "Update all"), executable: cli)
+        let state = CommandRunState(
+            action: CommandAction(
+                title: "Update", detail: "", arguments: ["update"],
+                confirmTitle: "Update all"), executable: cli)
         await state.run(state.action)
         #expect(state.phase == .done("warning: slow mirror\nerror: none of this matters on exit 0\nUpdated 2 tools"))
         // A cancelled run is not a failure to show.
@@ -68,8 +74,9 @@ import Testing
     }
 
     @Test func commandSheetWriteNeedsConfirm() {
-        let write = CommandAction(title: "Connect", detail: "", arguments: ["mcp", "connect", "--client", "claude"],
-                                  confirmTitle: "Connect")
+        let write = CommandAction(
+            title: "Connect", detail: "", arguments: ["mcp", "connect", "--client", "claude"],
+            confirmTitle: "Connect")
         #expect(CommandRunState(action: write).phase == .awaitingConfirm)
         let check = CommandAction(title: "Check", detail: "", arguments: ["mcp", "check", "rtk"], readOnly: true)
         #expect(CommandRunState(action: check).phase == .running)
@@ -108,8 +115,9 @@ import Testing
 
     @Test func reviewTitlesAreSentenceCase() throws {
         // Proper nouns that keep their capitals after the first word.
-        let names = Set(["Kedvio", "MCP", "RTK", "VS", "Code", "Claude", "Codex", "OpenCode"]
-                        + Tool.examples.flatMap { $0.name.split(separator: " ").map(String.init) })
+        let names = Set(
+            ["Kedvio", "MCP", "RTK", "VS", "Code", "Claude", "Codex", "OpenCode"]
+                + Tool.examples.flatMap { $0.name.split(separator: " ").map(String.init) })
         for request in try samples() {
             let words = request.title.split(separator: " ").dropFirst()
             for word in words where word.first?.isUppercase == true {
@@ -166,8 +174,9 @@ import Testing
     @Test func pruneEchoMustMatchLimits() throws {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        let echo = try decoder.decode(ChangePreview.Response.Request.self,
-                                      from: Data(#"{"action":"prune-artifacts","days":14,"max_mb":512}"#.utf8))
+        let echo = try decoder.decode(
+            ChangePreview.Response.Request.self,
+            from: Data(#"{"action":"prune-artifacts","days":14,"max_mb":512}"#.utf8))
         #expect(ChangePreview.matches(echo, .prune(PruneChange(days: 14, maxMb: 512))))
         #expect(!ChangePreview.matches(echo, .prune(PruneChange(days: 7, maxMb: 512))))
         #expect(!ChangePreview.matches(echo, .prune(PruneChange(days: 14, maxMb: 100))))
@@ -175,17 +184,19 @@ import Testing
 
     // MARK: Review state
 
-    private let plan = #"{"schema":1,"id":"p1","expires_at":4102444800,"request":{"action":"set-output-recording","enabled":true},"effects":[{"change":"Enable future local output recording","network":false,"path":"/s/metrics.enabled"}]}"#
+    private let plan =
+        #"{"schema":1,"id":"p1","expires_at":4102444800,"request":{"action":"set-output-recording","enabled":true},"effects":[{"change":"Enable future local output recording","network":false,"path":"/s/metrics.enabled"}]}"#
     private let completed = #"{"schema":1,"id":"p1","status":"completed","committed":["metrics_enabled"],"message":null}"#
 
     @Test func reviewStagesThroughApply() async throws {
-        let cli = try fakeCLI("""
-        case "$2" in
-          plan) echo '\(plan)' ;;
-          apply) echo '\(completed)' ;;
-          *) exit 1 ;;
-        esac
-        """)
+        let cli = try fakeCLI(
+            """
+            case "$2" in
+              plan) echo '\(plan)' ;;
+              apply) echo '\(completed)' ;;
+              *) exit 1 ;;
+            esac
+            """)
         let state = ReviewState(executable: cli)
         #expect(state.stage == .loading)
         await state.load(.recording(RecordingChange(enabled: true)))
@@ -201,17 +212,19 @@ import Testing
     }
 
     @Test func reviewRefusedAndStale() async throws {
-        let refused = try fakeCLI(#"echo '{"schema":1,"error":{"code":"tool_not_owned","message":"tool_not_owned: no eligible owned installation"}}'"#)
+        let refused = try fakeCLI(
+            #"echo '{"schema":1,"error":{"code":"tool_not_owned","message":"tool_not_owned: no eligible owned installation"}}'"#)
         let state = ReviewState(executable: refused)
         await state.load(.recording(RecordingChange(enabled: true)))
         #expect(state.stage == .refused("No eligible owned installation"))
 
-        let stale = try fakeCLI("""
-        case "$2" in
-          plan) echo '\(plan)' ;;
-          *) echo '{"schema":1,"error":{"code":"stale_plan","message":"stale_plan: changed"}}'; exit 1 ;;
-        esac
-        """)
+        let stale = try fakeCLI(
+            """
+            case "$2" in
+              plan) echo '\(plan)' ;;
+              *) echo '{"schema":1,"error":{"code":"stale_plan","message":"stale_plan: changed"}}'; exit 1 ;;
+            esac
+            """)
         let review = ReviewState(executable: stale)
         await review.load(.recording(RecordingChange(enabled: true)))
         await review.apply(try #require(review.preview))
@@ -222,12 +235,13 @@ import Testing
     }
 
     @Test func unconfirmedApplyChecksAgain() async throws {
-        let cli = try fakeCLI("""
-        case "$2" in
-          apply) sleep 10 ;;
-          operation) if [ -f "$0.done" ]; then echo '\(completed)'; else echo "record locked" >&2; exit 1; fi ;;
-        esac
-        """)
+        let cli = try fakeCLI(
+            """
+            case "$2" in
+              apply) sleep 10 ;;
+              operation) if [ -f "$0.done" ]; then echo '\(completed)'; else echo "record locked" >&2; exit 1; fi ;;
+            esac
+            """)
         let preview = ChangePreview(id: "p1", executable: cli, expiresAt: Date().addingTimeInterval(600), effects: [])
         let state = ReviewState(executable: cli, applyTimeout: .seconds(1))
         await state.apply(preview)

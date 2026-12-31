@@ -1,20 +1,21 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 @Suite struct MCPTests {
     /// Captured from `kedvio mcp list --json` (0.4.14), trimmed, plus a connected Kedvio server
     /// and a missing entry so every state is covered.
     private let sample = #"""
-    [
-      {"client": "opencode", "client_name": "OpenCode CLI", "tool": "serena", "tool_name": "Serena", "status": "disabled"},
-      {"client": "claude", "client_name": "Claude Code CLI", "tool": "codebase-memory", "tool_name": "Codebase Memory", "status": "not_installed"},
-      {"client": "claude", "client_name": "Claude Code CLI", "tool": "context7", "tool_name": "Context7", "status": "active"},
-      {"client": "codex", "client_name": "Codex CLI", "tool": "context7", "tool_name": "Context7", "status": "not_installed"},
-      {"client": "codex", "client_name": "Codex CLI", "tool": "serena", "tool_name": "Serena", "status": "missing"},
-      {"client": "vscode", "client_name": "VS Code", "tool": "kedvio", "tool_name": "Kedvio", "status": "active"}
-    ]
-    """#
+        [
+          {"client": "opencode", "client_name": "OpenCode CLI", "tool": "serena", "tool_name": "Serena", "status": "disabled"},
+          {"client": "claude", "client_name": "Claude Code CLI", "tool": "codebase-memory", "tool_name": "Codebase Memory", "status": "not_installed"},
+          {"client": "claude", "client_name": "Claude Code CLI", "tool": "context7", "tool_name": "Context7", "status": "active"},
+          {"client": "codex", "client_name": "Codex CLI", "tool": "context7", "tool_name": "Context7", "status": "not_installed"},
+          {"client": "codex", "client_name": "Codex CLI", "tool": "serena", "tool_name": "Serena", "status": "missing"},
+          {"client": "vscode", "client_name": "VS Code", "tool": "kedvio", "tool_name": "Kedvio", "status": "active"}
+        ]
+        """#
 
     private func entries() throws -> [MCPEntry] { try MCPEntry.decode(Data(sample.utf8)) }
 
@@ -56,21 +57,25 @@ import Testing
 
     @Test func connectUsesReviewedPlan() {
         guard case .review(let connect) = MCPCatalogue.request(.connect(root: "/tmp/work"), client: "codex", clientName: "Codex") else {
-            Issue.record("connect must be a reviewed plan"); return
+            Issue.record("connect must be a reviewed plan")
+            return
         }
         #expect(connect.action == .connect)
         #expect(connect.client == "codex")
         #expect(connect.workspaceRoots == ["/tmp/work"])
         guard case .review(let disconnect) = MCPCatalogue.request(.disconnect, client: "vscode", clientName: "VS Code") else {
-            Issue.record("disconnect must be a reviewed plan"); return
+            Issue.record("disconnect must be a reviewed plan")
+            return
         }
         #expect(disconnect.action == .disconnect)
         #expect(disconnect.workspaceRoots.isEmpty)
 
         let commands: [MCPCatalogue.Operation] = [.enable, .disable, .restore, .keepOff, .check, .compact, .uncompact]
         for operation in commands {
-            guard case .command = MCPCatalogue.request(operation, client: "codex", clientName: "Codex", tool: "serena", toolName: "Serena") else {
-                Issue.record("\(operation) has no plan action and must use the command sheet"); continue
+            guard case .command = MCPCatalogue.request(operation, client: "codex", clientName: "Codex", tool: "serena", toolName: "Serena")
+            else {
+                Issue.record("\(operation) has no plan action and must use the command sheet")
+                continue
             }
         }
     }
@@ -85,16 +90,24 @@ import Testing
             (.uncompact, ["mcp", "uncompact", "--client", "codex"]),
         ]
         for (operation, arguments) in writes {
-            guard case .command(let action) = MCPCatalogue.request(operation, client: "codex", clientName: "Codex", tool: "serena", toolName: "Serena") else {
-                Issue.record("expected a command for \(operation)"); continue
+            guard
+                case .command(let action) = MCPCatalogue.request(
+                    operation, client: "codex", clientName: "Codex", tool: "serena", toolName: "Serena")
+            else {
+                Issue.record("expected a command for \(operation)")
+                continue
             }
             #expect(action.arguments == arguments)
             #expect(!action.readOnly, "\(operation) writes, so it must wait for a click")
             #expect(action.confirmTitle != "Run", "\(operation) needs its own confirm title")
             #expect(action.followUp == nil, "commands are never chained")
         }
-        guard case .command(let check) = MCPCatalogue.request(.check, client: "claude", clientName: "Claude Code", tool: "context7", toolName: "Context7") else {
-            Issue.record("check must be a command"); return
+        guard
+            case .command(let check) = MCPCatalogue.request(
+                .check, client: "claude", clientName: "Claude Code", tool: "context7", toolName: "Context7")
+        else {
+            Issue.record("check must be a command")
+            return
         }
         #expect(check.readOnly)
         #expect(check.arguments == ["mcp", "check", "context7", "--client", "claude"])
@@ -126,21 +139,27 @@ import Testing
     }
 
     @Test func recordingCommandsNameTheClient() {
-        #expect(MCPCatalogue.recording(true, client: "claude", clientName: "Claude Code").arguments
+        #expect(
+            MCPCatalogue.recording(true, client: "claude", clientName: "Claude Code").arguments
                 == ["metrics", "tool-calls", "enable", "--client", "claude"])
-        #expect(MCPCatalogue.recording(false, client: "codex", clientName: "Codex").arguments
+        #expect(
+            MCPCatalogue.recording(false, client: "codex", clientName: "Codex").arguments
                 == ["metrics", "tool-calls", "disable", "--client", "codex"])
     }
 
     @Test func callFiguresGroupByServer() {
         let now = Date()
         let call = { (tool: String, bytes: Int, failed: Bool, ms: Int) in
-            RecordedEvent(timestamp: now, client: "claude", source: "mcp", tool: tool, inputBytes: bytes,
-                          measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: 0, failedOpen: false,
-                          durationMs: ms, toolFailed: failed)
+            RecordedEvent(
+                timestamp: now, client: "claude", source: "mcp", tool: tool, inputBytes: bytes,
+                measuredInputTokens: nil, measuredOutputTokens: nil, outputBytes: 0, failedOpen: false,
+                durationMs: ms, toolFailed: failed)
         }
-        let figures = MCPCallFigures.of([call("context7", 4000, false, 300), call("context7", 2000, true, 900),
-                                         call("codebase-memory", 800, false, 50)], range: [])
+        let figures = MCPCallFigures.of(
+            [
+                call("context7", 4000, false, 300), call("context7", 2000, true, 900),
+                call("codebase-memory", 800, false, 50),
+            ], range: [])
         #expect(figures["context7"] == MCPCallFigures(calls: 2, bytes: 6000, failed: 1, slowestMs: 900))
         #expect(figures["context7"]?.tokens == 1500)
         #expect(figures["codebase-memory"]?.averageBytes == 800)
@@ -155,7 +174,10 @@ import Testing
         await state.refresh()
         #expect(state.entries?.count == 6)
         #expect(state.failure == nil)
-        guard case .checked = state.status else { Issue.record("expected Checked, got \(state.status)"); return }
+        guard case .checked = state.status else {
+            Issue.record("expected Checked, got \(state.status)")
+            return
+        }
 
         // The CLI fails now: the list stays, the header carries the CLI's own words.
         reads.failing = true

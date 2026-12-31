@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 /// Map, Pack, Outline and Learn: argument building, CLI output decoding and the pure rules behind
@@ -15,16 +16,16 @@ import Testing
 
     @Test func mapListMatchesItsDigest() throws {
         let digest = #"""
-        Approximate module map: 3 shown, 41 omitted (44 total).
-        "src/core/error.rs" rank=0.094299
-          pub enum KedvioError
-          struct Second
-          +2 declarations omitted
-        "src/core/paths.rs" rank=0.058874
-          imports: ["src/core/error.rs","src/a.rs","src/b.rs"]
-          +2 imports omitted
-        "src/with \"quote\".rs" rank=0.010000
-        """#
+            Approximate module map: 3 shown, 41 omitted (44 total).
+            "src/core/error.rs" rank=0.094299
+              pub enum KedvioError
+              struct Second
+              +2 declarations omitted
+            "src/core/paths.rs" rank=0.058874
+              imports: ["src/core/error.rs","src/a.rs","src/b.rs"]
+              +2 imports omitted
+            "src/with \"quote\".rs" rank=0.010000
+            """#
         let report = try #require(MapReport(digest: digest, budget: 4000))
         #expect(report.modules.map(\.path) == ["src/core/error.rs", "src/core/paths.rs", #"src/with "quote".rs"#])
         #expect(report.modules.map(\.signature) == ["pub enum KedvioError", nil, nil])
@@ -41,17 +42,24 @@ import Testing
         let empty = MapReport(digest: "Approximate module map: 0 shown, 0 omitted (0 total).\n", budget: 4000)
         #expect(empty?.totalModules == 0)
         #expect(empty?.modules.isEmpty == true)
+        let large = MapReport(
+            digest: "Approximate module map: 0 shown, 0 omitted (0 total).\nLeft out 1 source file too large to read: [\"huge.ts\"]\n",
+            budget: 4000)
+        #expect(large?.tooLarge == 1)
         #expect(MapReport(digest: "", budget: 4000) == nil)
         #expect(MapReport(digest: "Something else", budget: 4000) == nil)
     }
 
     @Test func mapArgumentsIncludeFocusOnlyWhenSet() {
-        #expect(MapState.arguments(workspace: "/repo", focus: "", maxTokens: "4000")
-            == ["map", "/repo", "--max-tokens", "4000"])
-        #expect(MapState.arguments(workspace: "/repo", focus: "   ", maxTokens: "4000")
-            == ["map", "/repo", "--max-tokens", "4000"])
-        #expect(MapState.arguments(workspace: "/repo", focus: " src/main.rs ", maxTokens: "500")
-            == ["map", "/repo", "--max-tokens", "500", "--focus", "src/main.rs"])
+        #expect(
+            MapState.arguments(workspace: "/repo", focus: "", maxTokens: "4000")
+                == ["map", "/repo", "--max-tokens", "4000"])
+        #expect(
+            MapState.arguments(workspace: "/repo", focus: "   ", maxTokens: "4000")
+                == ["map", "/repo", "--max-tokens", "4000"])
+        #expect(
+            MapState.arguments(workspace: "/repo", focus: " src/main.rs ", maxTokens: "500")
+                == ["map", "/repo", "--max-tokens", "500", "--focus", "src/main.rs"])
     }
 
     @Test func footerShowsTheChosenFolder() {
@@ -77,8 +85,9 @@ import Testing
         let symbol = { (start: Int, end: Int) in
             OutlineReport.Symbol(startLine: start, endLine: end, kind: "function", signature: "s\(start)")
         }
-        let report = OutlineReport(filePath: "a.swift", language: "swift", totalLines: 40, totalBytes: 400,
-                                   symbols: [symbol(1, 30), symbol(3, 10), symbol(5, 6), symbol(12, 12), symbol(32, 40)])
+        let report = OutlineReport(
+            filePath: "a.swift", language: "swift", totalLines: 40, totalBytes: 400,
+            symbols: [symbol(1, 30), symbol(3, 10), symbol(5, 6), symbol(12, 12), symbol(32, 40)])
         #expect(report.depths == [0, 1, 2, 1, 0])
     }
 
@@ -100,12 +109,17 @@ import Testing
     }
 
     @Test func packArgumentsFromState() {
-        #expect(PackState.arguments(workspace: "/repo", include: "", exclude: "", changedSince: "", maxTokens: "40000", redact: true)
-            == ["pack", "/repo", "--max-tokens", "40000"])
-        #expect(PackState.arguments(workspace: "/repo", include: "src/**, *.md,", exclude: " target/** ",
-                                    changedSince: " main ", maxTokens: "9000", redact: false)
-            == ["pack", "/repo", "--max-tokens", "9000", "--include", "src/**", "--include", "*.md",
-                "--exclude", "target/**", "--changed-since", "main", "--no-redact"])
+        #expect(
+            PackState.arguments(workspace: "/repo", include: "", exclude: "", changedSince: "", maxTokens: "40000", redact: true)
+                == ["pack", "/repo", "--max-tokens", "40000"])
+        #expect(
+            PackState.arguments(
+                workspace: "/repo", include: "src/**, *.md,", exclude: " target/** ",
+                changedSince: " main ", maxTokens: "9000", redact: false)
+                == [
+                    "pack", "/repo", "--max-tokens", "9000", "--include", "src/**", "--include", "*.md",
+                    "--exclude", "target/**", "--changed-since", "main", "--no-redact",
+                ])
     }
 
     /// Copy and Save must export what the preview showed, not fields edited after it.
@@ -150,20 +164,29 @@ import Testing
         try await settle()
         #expect(try ran() == shown)
         #expect(clipboard == ["<pack/>\n"])
-        guard case .done = state.notice else { Issue.record("Copy didn't finish: \(String(describing: state.notice))"); return }
+        guard case .done = state.notice else {
+            Issue.record("Copy didn't finish: \(String(describing: state.notice))")
+            return
+        }
 
         let file = folder.appendingPathComponent("out.xml")
         state.save(to: file)
         try await settle()
         #expect(try ran() == shown + ["--output", file.path])
-        guard case .done = state.notice else { Issue.record("Save didn't finish: \(String(describing: state.notice))"); return }
+        guard case .done = state.notice else {
+            Issue.record("Save didn't finish: \(String(describing: state.notice))")
+            return
+        }
 
         // A failed pack says so and leaves the clipboard alone.
         try Data().write(to: folder.appendingPathComponent("broken"))
         state.copy()
         try await settle()
         #expect(clipboard.count == 1)
-        guard case .failed = state.notice else { Issue.record("A failed copy looked like it worked"); return }
+        guard case .failed = state.notice else {
+            Issue.record("A failed copy looked like it worked")
+            return
+        }
     }
 
     @Test func packOverBudgetReadsTheCLIMessage() {
@@ -174,19 +197,19 @@ import Testing
 
     @Test func decodesPackSelection() throws {
         let json = #"""
-        {"coverage":"Counts cover encountered omitted entries.","estimated_bundle_tokens":399921,
-         "estimator":"ceil_utf8_bytes_div_4",
-         "files":[
-          {"content_bytes":4742,"estimated_content_tokens":1186,"mode":"full","path":"src/catalog/mod.rs"},
-          {"content_bytes":91234,"estimated_content_tokens":2048,"mode":"outline","path":"src/cli.rs"}],
-         "kind":"pack_selection","max_tokens":400000,
-         "omissions":{"counts":{"git_metadata":1,"not_included":5942,"symlink":2,"workspace_ignore":82},
-                      "descendants_enumerated":false,
-                      "examples":[{"entry_type":"file","path":".DS_Store","path_truncated":false,"reason":"workspace_ignore"}],
-                      "examples_truncated":true,"total":6027},
-         "schema":1,"selection":{"changed_since":null,"exclude":[],"include":["src/**"]},
-         "serialized_bundle_bytes":1599682}
-        """#
+            {"coverage":"Counts cover encountered omitted entries.","estimated_bundle_tokens":399921,
+             "estimator":"ceil_utf8_bytes_div_4",
+             "files":[
+              {"content_bytes":4742,"estimated_content_tokens":1186,"mode":"full","path":"src/catalog/mod.rs"},
+              {"content_bytes":91234,"estimated_content_tokens":2048,"mode":"outline","path":"src/cli.rs"}],
+             "kind":"pack_selection","max_tokens":400000,
+             "omissions":{"counts":{"git_metadata":1,"not_included":5942,"symlink":2,"workspace_ignore":82},
+                          "descendants_enumerated":false,
+                          "examples":[{"entry_type":"file","path":".DS_Store","path_truncated":false,"reason":"workspace_ignore"}],
+                          "examples_truncated":true,"total":6027},
+             "schema":1,"selection":{"changed_since":null,"exclude":[],"include":["src/**"]},
+             "serialized_bundle_bytes":1599682}
+            """#
         let selection = try decoder().decode(PackSelection.self, from: Data(json.utf8))
         #expect(selection.estimatedBundleTokens == 399_921)
         #expect(selection.maxTokens == 400_000)
@@ -209,12 +232,12 @@ import Testing
 
     @Test func decodesOutlineReport() throws {
         let json = #"""
-        {"file_path":"src/cli.rs","language":"rust","total_lines":1323,"total_bytes":46016,
-         "symbols":[
-          {"start_line":3,"end_line":3,"kind":"import","signature":"use clap::","doc":"Command-line interface definition and dispatch."},
-          {"start_line":8,"end_line":16,"kind":"function","signature":"fn preset_parser() -> clap::builder::PossibleValuesParser"},
-          {"start_line":25,"end_line":33,"kind":"type","signature":"pub struct Cli"}]}
-        """#
+            {"file_path":"src/cli.rs","language":"rust","total_lines":1323,"total_bytes":46016,
+             "symbols":[
+              {"start_line":3,"end_line":3,"kind":"import","signature":"use clap::","doc":"Command-line interface definition and dispatch."},
+              {"start_line":8,"end_line":16,"kind":"function","signature":"fn preset_parser() -> clap::builder::PossibleValuesParser"},
+              {"start_line":25,"end_line":33,"kind":"type","signature":"pub struct Cli"}]}
+            """#
         let report = try decoder().decode(OutlineReport.self, from: Data(json.utf8))
         #expect(report.language == "rust")
         #expect(report.symbols.count == 3)
@@ -236,16 +259,16 @@ import Testing
 
     @Test func learnNothingToLearnDetection() throws {
         let none = #"""
-        {"data":{"rules":[],"schema":1,"snapshot_id":"55af360d075624a9bedeec1b553b05a9","warnings":[]},
-         "executable":"/usr/local/bin/kedvio","kind":"learn-preview","root":"/tmp/state","schema":1}
-        """#
+            {"data":{"rules":[],"schema":1,"snapshot_id":"55af360d075624a9bedeec1b553b05a9","warnings":[]},
+             "executable":"/usr/local/bin/kedvio","kind":"learn-preview","root":"/tmp/state","schema":1}
+            """#
         let some = #"""
-        {"data":{"rules":[
-          {"id":"pre_commit_tests","reason":"Detected 3 commit(s) addressing test regressions in recent history.",
-           "rule_text":"- **Verification**: Execute targeted tests (`cargo test <target>`) to verify changes locally before committing."}],
-          "schema":1,"snapshot_id":"de0e259313e9f9644bcfa5dd926ff9ba","warnings":["History is shallow"]},
-         "kind":"learn-preview","schema":1}
-        """#
+            {"data":{"rules":[
+              {"id":"pre_commit_tests","reason":"Detected 3 commit(s) addressing test regressions in recent history.",
+               "rule_text":"- **Verification**: Execute targeted tests (`cargo test <target>`) to verify changes locally before committing."}],
+              "schema":1,"snapshot_id":"de0e259313e9f9644bcfa5dd926ff9ba","warnings":["History is shallow"]},
+             "kind":"learn-preview","schema":1}
+            """#
         let empty = try LearnPreview.decode(Data(none.utf8))
         #expect(empty.nothingToLearn)
         let found = try LearnPreview.decode(Data(some.utf8))
@@ -259,7 +282,8 @@ import Testing
     }
 
     @Test func learnPreviewFailureCarriesTheCLIMessage() {
-        let failure = #"{"error":{"code":"unsafe_path","message":"unsafe_path: management ownership or path could not be verified"},"schema":1}"#
+        let failure =
+            #"{"error":{"code":"unsafe_path","message":"unsafe_path: management ownership or path could not be verified"},"schema":1}"#
         #expect(throws: CLIError(message: "unsafe_path: management ownership or path could not be verified")) {
             try LearnPreview.decode(Data(failure.utf8))
         }
@@ -269,9 +293,12 @@ import Testing
         #expect(LearnState.targetPath(workspace: "/repo", target: "AGENTS.md") == "/repo/AGENTS.md")
         #expect(LearnState.targetPath(workspace: "/repo/", target: " docs/CLAUDE.md ") == "/repo/docs/CLAUDE.md")
         #expect(LearnState.targetPath(workspace: "/repo", target: "/elsewhere/AGENTS.md") == "/elsewhere/AGENTS.md")
-        #expect(LearnState.previewArguments(workspace: "/repo", target: "AGENTS.md", commits: "50")
-            == ["manage", "query", "--kind", "learn-preview", "--workspace", "/repo", "--target", "/repo/AGENTS.md",
-                "--commit-count", "50", "--json"])
+        #expect(
+            LearnState.previewArguments(workspace: "/repo", target: "AGENTS.md", commits: "50")
+                == [
+                    "manage", "query", "--kind", "learn-preview", "--workspace", "/repo", "--target", "/repo/AGENTS.md",
+                    "--commit-count", "50", "--json",
+                ])
     }
 
     /// Adding guidelines is tied to the preview that was read, never to the fields as they are now.
@@ -288,14 +315,17 @@ import Testing
         #expect(change.target != state.targetPath)
         // The review shows the kept lines word for word.
         #expect(ReviewRequest.learnedRules(change).addedLines?.lines == ["- b"])
-        #expect(try ChangePreview.arguments(for: .learnedRules(change))
-            == ["--action", "apply-learned-rules", "--snapshot-id", "abc", "--rule-id", "b"])
+        #expect(
+            try ChangePreview.arguments(for: .learnedRules(change))
+                == ["--action", "apply-learned-rules", "--snapshot-id", "abc", "--rule-id", "b"])
 
         func plan(_ snapshot: String, _ rules: String) throws -> ChangePreview.Response.Request {
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
-            return try decoder.decode(ChangePreview.Response.Request.self, from: Data(
-                #"{"action":"apply-learned-rules","rule_ids":\#(rules),"snapshot_id":"\#(snapshot)"}"#.utf8))
+            return try decoder.decode(
+                ChangePreview.Response.Request.self,
+                from: Data(
+                    #"{"action":"apply-learned-rules","rule_ids":\#(rules),"snapshot_id":"\#(snapshot)"}"#.utf8))
         }
         #expect(ChangePreview.matches(try plan("abc", #"["b"]"#), .learnedRules(change)))
         #expect(!ChangePreview.matches(try plan("other", #"["b"]"#), .learnedRules(change)))
@@ -338,8 +368,9 @@ import Testing
     @MainActor @Test func failureShowsTheCLIsOwnWords() async throws {
         let run = ContextRun<String>()
         run.launch {
-            try await KedvioCLI.text(["-c", "echo 'Error packing workspace: simulated failure' >&2; exit 1"],
-                                     timeout: .read, executable: URL(fileURLWithPath: "/bin/sh"))
+            try await KedvioCLI.text(
+                ["-c", "echo 'Error packing workspace: simulated failure' >&2; exit 1"],
+                timeout: .read, executable: URL(fileURLWithPath: "/bin/sh"))
         }
         for _ in 0..<200 where run.load.isLoading { try await Task.sleep(nanoseconds: 10_000_000) }
         #expect(run.load.failure == "Simulated failure.")

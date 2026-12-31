@@ -3,7 +3,17 @@ set -eu
 cd "$(dirname "$0")/.."
 
 build_dir=${1:-"$PWD/.build"}
-bundle="$build_dir/Kedvio.app"
+final="$build_dir/Kedvio.app"
+mkdir -p "$build_dir"
+if [ -e "$final" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$final/Contents/Info.plist" 2>/dev/null)" != dev.kedvio.workspace ]; then
+    printf '%s is another app; build into a different folder.\n' "$final" >&2
+    exit 1
+fi
+# Built apart and moved at the end, so a build that fails leaves no broken app behind.
+work=$(mktemp -d "$build_dir/.kedvio-build.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+bundle="$work/Kedvio.app"
 cache="$build_dir/module-cache"
 plist="$bundle/Contents/Info.plist"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Frameworks" "$cache"
@@ -11,7 +21,10 @@ mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Frameworks" "$cache"
 swift package resolve >&2
 sparkle="$PWD/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64"
 ditto "$sparkle/Sparkle.framework" "$bundle/Contents/Frameworks/Sparkle.framework"
+mkdir -p "$bundle/Contents/Resources"
+cp "$PWD/.build/artifacts/sparkle/Sparkle/LICENSE" "$bundle/Contents/Resources/Sparkle-LICENSE.txt"
 # Every source file, whatever folder it is in; none has a space in its path.
+# shellcheck disable=SC2046
 swiftc -swift-version 6 -target "$(uname -m)-apple-macosx14.0" \
     -module-cache-path "$cache" -parse-as-library -O \
     -F "$sparkle" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
@@ -36,7 +49,6 @@ if [ -n "${KEDVIO_FEED_URL:-}" ]; then
 fi
 plutil -insert LSMinimumSystemVersion -string 14.0 "$plist"
 # The icon and menu bar glyph come from the Kedvio brand set (kedvio: scripts/brand/brand.swift).
-mkdir -p "$bundle/Contents/Resources"
 cp Resources/AppIcon.icns Resources/MenuBarIcon.svg "$bundle/Contents/Resources/"
 plutil -insert CFBundleIconFile -string AppIcon "$plist"
 # The commit the app was built from, so Settings › About can say which build is installed.
@@ -50,7 +62,13 @@ if [ -z "$cli" ]; then cli=$(command -v kedvio 2>/dev/null || true); fi
 if [ -n "$cli" ] && [ -x "$cli" ]; then
     cp "$cli" "$bundle/Contents/Resources/kedvio"
     chmod 755 "$bundle/Contents/Resources/kedvio"
-    version=$("$bundle/Contents/Resources/kedvio" --version | sed 's/^kedvio //')
+    answer=$("$bundle/Contents/Resources/kedvio" --version)
+    version=${answer#kedvio }
+    # The app offers this copy as an update, so it must be Kedvio's CLI and nothing else.
+    if ! printf '%s\n' "$answer" | grep -Eqx 'kedvio [0-9]+\.[0-9]+\.[0-9]+'; then
+        printf '%s is not the Kedvio CLI: %s\n' "$cli" "$answer" >&2
+        exit 1
+    fi
     plutil -insert KedvioBundledCLI -string "$version" "$plist"
     codesign --force --sign - "$bundle/Contents/Resources/kedvio"
     printf 'Bundled Kedvio CLI %s from %s\n' "$version" "$cli" >&2
@@ -63,4 +81,9 @@ fi
 plutil -lint "$plist"
 codesign --force --sign - "$bundle"
 codesign --verify --strict --deep "$bundle"
-printf '%s\n' "$bundle"
+if [ -e "$final" ]; then mv "$final" "$work/previous.app"; fi
+if ! mv "$bundle" "$final"; then
+    if [ -e "$work/previous.app" ]; then mv "$work/previous.app" "$final"; fi
+    exit 1
+fi
+printf '%s\n' "$final"

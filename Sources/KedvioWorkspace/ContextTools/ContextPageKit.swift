@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Shared inputs, run state and result area for the Context tools (Map, Pack, Outline, Learn).
-/// Each page is the same three parts: an Inputs card, a result area with one anatomy
-/// (empty, running, result, error), and a footer with the equivalent command.
+// Shared inputs, run state and result area for the Context tools (Map, Pack, Outline, Learn).
+// Each page is the same three parts: an Inputs card, a result area with one anatomy
+// (empty, running, result, error), and a footer with the equivalent command.
 
 // MARK: - Metrics
 
@@ -50,9 +50,10 @@ class ContextRun<Value>: ObservableObject {
     private var task: Task<Void, Never>?
     private var previous: LoadState<Value> = .idle
 
-    /// The last error was about another file or folder than the one now in the field.
-    func forgetFailure() {
-        if case .failed = load { load = .idle }
+    /// What is on screen, or on its way, is about another file or folder than the one now in the field.
+    func forget() {
+        cancel()
+        load = .idle
     }
 
     func launch(_ work: @escaping @MainActor @Sendable () async throws -> Value) {
@@ -174,7 +175,9 @@ extension String {
 
 /// Human names for the CLI's language ids (`type_script` → TypeScript).
 func languageName(_ id: String) -> String {
-    let known = ["type_script": "TypeScript", "java_script": "JavaScript", "rust": "Rust", "swift": "Swift", "python": "Python",
-                 "go": "Go", "tsx": "TSX", "jsx": "JSX", "generic": "Plain text", "c_sharp": "C#", "cpp": "C++", "kotlin": "Kotlin"]
+    let known = [
+        "type_script": "TypeScript", "java_script": "JavaScript", "rust": "Rust", "swift": "Swift", "python": "Python",
+        "go": "Go", "tsx": "TSX", "jsx": "JSX", "generic": "Plain text", "c_sharp": "C#", "cpp": "C++", "kotlin": "Kotlin",
+    ]
     return known[id] ?? id.split(separator: "_").map { $0.capitalized }.joined()
 }

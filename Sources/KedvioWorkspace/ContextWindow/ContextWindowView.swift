@@ -92,11 +92,12 @@ struct ContextInsight: Sendable {
             agentCache = nil
         }
         // Claude Code accepts windows from 100K; Codex has no lower bound worth replaying below 50K.
-        compaction = ContextTuning.compaction(analysis.sessions,
-                                              history: ContextAnalysis(timeline: history ?? timeline).sessions,
-                                              minimum: client == .claude ? 100_000 : 50_000,
-                                              maximum: ContextTuning.modelWindow(model: model, reported: window),
-                                              now: compactSetting.map(Double.init), prices: prices)
+        compaction = ContextTuning.compaction(
+            analysis.sessions,
+            history: ContextAnalysis(timeline: history ?? timeline).sessions,
+            minimum: client == .claude ? 100_000 : 50_000,
+            maximum: ContextTuning.modelWindow(model: model, reported: window),
+            now: compactSetting.map(Double.init), prices: prices)
     }
 }
 
@@ -160,7 +161,7 @@ final class ContextWindowState: ObservableObject {
     /// A call visits only a few files in turn, so a long transcript moves once a round. This many
     /// calls in a row with nothing new means the files left can't be read now, or are a live session
     /// growing as fast as it is read.
-    // ponytail: one round of up to 480 files; larger histories finish over several visits.
+    /// ponytail: one round of up to 480 files; larger histories finish over several visits.
     nonisolated static let refreshIdleCalls = 120
 
     @Published private(set) var readings: [TranscriptClient: Reading] = [:]
@@ -202,7 +203,9 @@ final class ContextWindowState: ObservableObject {
 
     /// The client whose sessions show: the chosen one, else the first card that has any.
     var sessionsClient: TranscriptClient? {
-        let candidates = ContextRecommendations.order(advice).filter { readings[$0]?.insight.analysis.sessions.isEmpty == false && enabled.contains($0) }
+        let candidates = ContextRecommendations.order(advice).filter {
+            readings[$0]?.insight.analysis.sessions.isEmpty == false && enabled.contains($0)
+        }
         return candidates.first { $0 == client } ?? candidates.first
     }
 
@@ -245,7 +248,11 @@ final class ContextWindowState: ObservableObject {
         for refresh in passes {
             let task = Task.detached(priority: .userInitiated) { await Self.read(since: since, refresh: refresh) }
             work = task
-            let result = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+            let result = await withTaskCancellationHandler {
+                await task.value
+            } onCancel: {
+                task.cancel()
+            }
             guard current == generation else { return }
             if task.isCancelled || Task.isCancelled { break }
             // Only the full read reports a failure: it is about to try again.
@@ -266,8 +273,9 @@ final class ContextWindowState: ObservableObject {
                 next[client] = previous
                 continue
             }
-            next[client] = Reading(timeline: raw.timeline, status: raw.status, insight: raw.insight,
-                                   issue: raw.issue, remaining: raw.remaining, provisional: provisional)
+            next[client] = Reading(
+                timeline: raw.timeline, status: raw.status, insight: raw.insight,
+                issue: raw.issue, remaining: raw.remaining, provisional: provisional)
         }
         readings = next
         checkedAt = Date()
@@ -328,9 +336,10 @@ final class ContextWindowState: ObservableObject {
                     var idle = 0
                     var mark: TranscriptStatus?
                     while true {
-                        let refreshed = try await call(TranscriptStatus.self,
-                                                       base + ["refresh", "--root", client.absoluteRoot, "--json"],
-                                                       timeout: .slowRead)
+                        let refreshed = try await call(
+                            TranscriptStatus.self,
+                            base + ["refresh", "--root", client.absoluteRoot, "--json"],
+                            timeout: .slowRead)
                         status = refreshed
                         if let last = mark, !progressed(from: last, to: refreshed) {
                             idle += 1
@@ -351,8 +360,9 @@ final class ContextWindowState: ObservableObject {
                 issue = CLIMessage.text(for: error)
             }
             do {
-                timeline = try await call(TranscriptTimeline.self,
-                                          base + ["timeline", "--json", "--since", since.formatted(.iso8601)], timeout: .slowRead)
+                timeline = try await call(
+                    TranscriptTimeline.self,
+                    base + ["timeline", "--json", "--since", since.formatted(.iso8601)], timeout: .slowRead)
                 if timeline?.enabled == true {
                     history = try await call(TranscriptTimeline.self, base + ["timeline", "--json"], timeout: .slowRead)
                 }
@@ -360,9 +370,10 @@ final class ContextWindowState: ObservableObject {
                 if Task.isCancelled || error is CancellationError { return readings }
                 issue = issue ?? CLIMessage.text(for: error)
             }
-            readings[client] = Raw(timeline: timeline, status: status,
-                                   insight: ContextInsight(client: client, timeline: timeline, history: history),
-                                   issue: issue, remaining: remaining)
+            readings[client] = Raw(
+                timeline: timeline, status: status,
+                insight: ContextInsight(client: client, timeline: timeline, history: history),
+                issue: issue, remaining: remaining)
         }
         return readings
     }
@@ -391,8 +402,9 @@ struct ContextWindowView: View {
 
     private var added: [ContextFigures.Source] {
         guard let report else { return [] }
-        let lines = CompressionBreakdown.lines(records: report.recordedEvents ?? [], rtk: rtk?.status == "available" ? rtk : nil,
-                                               commands: rtkCommands ?? [], range: report.days.map(\.date))
+        let lines = CompressionBreakdown.lines(
+            records: report.recordedEvents ?? [], rtk: rtk?.status == "available" ? rtk : nil,
+            commands: rtkCommands ?? [], range: report.days.map(\.date))
         return ContextFigures.added(lines: lines, calls: report.toolCalls ?? [])
     }
 
@@ -400,10 +412,11 @@ struct ContextWindowView: View {
         let added = added
         VStack(alignment: .leading, spacing: KedvioTheme.Metric.gap) {
             if let report {
-                KPIStrip(ContextFigures.cells(
-                    added: added,
-                    folded: report.estimatedTokens, saved: report.tokensSaved(rtk: rtk?.savedByDay ?? [:]), state: state,
-                    openCompression: openCompression))
+                KPIStrip(
+                    ContextFigures.cells(
+                        added: added,
+                        folded: report.estimatedTokens, saved: report.tokensSaved(rtk: rtk?.savedByDay ?? [:]), state: state,
+                        openCompression: openCompression))
             } else if !reportFailed {
                 SkeletonChart(height: KedvioTheme.Metric.kpiMinHeight)
             }
@@ -454,32 +467,45 @@ struct ContextWindowView: View {
         return (tools + servers).filter { $0.tokens > 0 }.sorted { ($0.tokens, $1.name) > ($1.tokens, $0.name) }
     }
 
-    static func cells(added: [Source], folded: Int?, saved: Int?, state: ContextWindowState,
-                      openCompression: (() -> Void)? = nil) -> [KPICell] {
+    static func cells(
+        added: [Source], folded: Int?, saved: Int?, state: ContextWindowState,
+        openCompression: (() -> Void)? = nil
+    ) -> [KPICell] {
         let read = state.enabled.compactMap { client in state.readings[client].map { (client, $0.insight.analysis) } }
             .filter { !$0.1.points.isEmpty }
         let fullest = read.flatMap { client, analysis in ContextSessions.conversations(analysis).map { (client, $0) } }
             .max { $0.1.peak < $1.1.peak }
-        let input = read.reduce(0) { $0 + $1.1.input }, cached = read.reduce(0) { $0 + $1.1.cacheRead }
-        let unknown = state.readings.isEmpty || state.enabled.contains { state.readings[$0]?.provisional == true } ? "Reading sessions…" : state.enabled.isEmpty ? "Allow a client to see it" : "No sessions in this range"
+        let input = read.reduce(0) { $0 + $1.1.input }
+        let cached = read.reduce(0) { $0 + $1.1.cacheRead }
+        let unknown =
+            state.readings.isEmpty || state.enabled.contains { state.readings[$0]?.provisional == true }
+            ? "Reading sessions…" : state.enabled.isEmpty ? "Allow a client to see it" : "No sessions in this range"
         return [
-            KPICell("Added by tools", value: added.isEmpty ? nil : KedvioFormat.compact(added.reduce(0) { $0 + $1.tokens }),
-                    note: added.isEmpty ? "No tool output recorded"
-                        : added.prefix(2).map { "\($0.name) ~\(KedvioFormat.compact($0.tokens))" }.joined(separator: " · "),
-                    help: "Estimated tokens of recorded tool output that reached the model in this range. Opens Compression, tool by tool.",
-                    action: openCompression),
-            KPICell("Kept out by tools", value: saved.map(KedvioFormat.compact),
-                    note: saved.map { "Folding ~\(KedvioFormat.compact(folded ?? 0)) · RTK ~\(KedvioFormat.compact($0 - (folded ?? 0)))" } ?? "Nothing measured",
-                    valueTint: (saved ?? 0) > 0 ? KedvioTheme.signal : nil,
-                    help: "The same figure as Tokens saved on Overview."),
-            KPICell("Fullest session", value: fullest.map { KedvioFormat.compact($0.1.peak) },
-                    note: fullest.map { "\($0.0.name) · \($0.1.end.formatted(.dateTime.month(.abbreviated).day()))" } ?? unknown,
-                    help: "The largest context any session reached in this range."),
-            KPICell("Read from cache", value: input > 0 ? ContextFormat.percent(Double(cached) / Double(input)) : nil,
-                    note: read.isEmpty ? unknown : read.map { client, analysis in
+            KPICell(
+                "Added by tools", value: added.isEmpty ? nil : KedvioFormat.compact(added.reduce(0) { $0 + $1.tokens }),
+                note: added.isEmpty
+                    ? "No tool output recorded"
+                    : added.prefix(2).map { "\($0.name) ~\(KedvioFormat.compact($0.tokens))" }.joined(separator: " · "),
+                help: "Estimated tokens of recorded tool output that reached the model in this range. Opens Compression, tool by tool.",
+                action: openCompression),
+            KPICell(
+                "Kept out by tools", value: saved.map(KedvioFormat.compact),
+                note: saved.map { "Folding ~\(KedvioFormat.compact(folded ?? 0)) · RTK ~\(KedvioFormat.compact($0 - (folded ?? 0)))" }
+                    ?? "Nothing measured",
+                valueTint: (saved ?? 0) > 0 ? KedvioTheme.signal : nil,
+                help: "The same figure as Tokens saved on Overview."),
+            KPICell(
+                "Fullest session", value: fullest.map { KedvioFormat.compact($0.1.peak) },
+                note: fullest.map { "\($0.0.name) · \($0.1.end.formatted(.dateTime.month(.abbreviated).day()))" } ?? unknown,
+                help: "The largest context any session reached in this range."),
+            KPICell(
+                "Read from cache", value: input > 0 ? ContextFormat.percent(Double(cached) / Double(input)) : nil,
+                note: read.isEmpty
+                    ? unknown
+                    : read.map { client, analysis in
                         read.count == 1 ? client.name : "\(client.name) \(ContextFormat.percent(analysis.cacheShare ?? 0))"
                     }.joined(separator: " · "),
-                    help: "Share of input read back from the prompt cache, at a tenth of the cost."),
+                help: "Share of input read back from the prompt cache, at a tenth of the cost."),
         ]
     }
 }
@@ -497,9 +523,13 @@ struct ContextRefreshButton: View {
 /// The page's first-load frame: two client cards at their final height.
 private struct ContextSkeleton: View {
     var body: some View {
-        AdaptivePair { SkeletonChart(height: 260) } trailing: { SkeletonChart(height: 260) }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Loading Context window")
+        AdaptivePair {
+            SkeletonChart(height: 260)
+        } trailing: {
+            SkeletonChart(height: 260)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading Context window")
     }
 }
 
@@ -510,8 +540,10 @@ struct ContextCommands: View {
     nonisolated static func commands(allowed: [TranscriptClient], selected: TranscriptClient?) -> [String] {
         guard let first = allowed.first else { return ["metrics transcripts --help"] }
         let client = allowed.first { $0 == selected } ?? first
-        return ["metrics transcripts --client \(client.rawValue) status",
-                "metrics transcripts --client \(client.rawValue) timeline"]
+        return [
+            "metrics transcripts --client \(client.rawValue) status",
+            "metrics transcripts --client \(client.rawValue) timeline",
+        ]
     }
 
     var body: some View {

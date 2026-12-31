@@ -6,9 +6,12 @@ struct ClientIntegrationsView: View {
     var open: (WorkspaceSection) -> Void
 
     nonisolated static func groups(_ report: ClientIntegrations)
-        -> (optimizer: [ClientIntegrations.Registration], mcp: [ClientIntegrations.Registration]) {
-        (report.integrations.filter { $0.mechanism != "scoped_mcp" },
-         report.integrations.filter { $0.mechanism == "scoped_mcp" })
+        -> (optimizer: [ClientIntegrations.Registration], mcp: [ClientIntegrations.Registration])
+    {
+        (
+            report.integrations.filter { $0.mechanism != "scoped_mcp" },
+            report.integrations.filter { $0.mechanism == "scoped_mcp" }
+        )
     }
 
     var body: some View {
@@ -19,8 +22,10 @@ struct ClientIntegrationsView: View {
         }
     }
 
-    private func table(_ title: String, rows: [ClientIntegrations.Registration],
-                       destination: WorkspaceSection, preference: String? = nil) -> some View {
+    private func table(
+        _ title: String, rows: [ClientIntegrations.Registration],
+        destination: WorkspaceSection, preference: String? = nil
+    ) -> some View {
         KedvioCard(title, flush: true, headerBottomPadding: KedvioTheme.Space.m) {
             VStack(spacing: 0) {
                 Hairline()

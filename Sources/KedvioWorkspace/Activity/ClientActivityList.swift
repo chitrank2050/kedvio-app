@@ -9,6 +9,7 @@ struct ClientActivityList: View {
     var commands: [RecordedEvent] = []
     let days: [ActivityDay]
     let catalogue: [Tool]
+    var agentsOn: [Client] = []
     let openEvents: (String) -> Void
 
     var body: some View {
@@ -20,9 +21,12 @@ struct ClientActivityList: View {
             // The page's summary, in a card like Overview's figures: who saved, and each one's share.
             let saving = rows.filter { ($0.saved ?? 0) > 0 }
             VStack(alignment: .leading, spacing: 12) {
-                Text(Self.status(saving: saving.count, of: rows.count + idle.count,
-                                 quiet: idle.filter { !tools(for: $0.rawValue).isEmpty }.map(\.rawValue)))
-                    .font(KedvioFont.bodyMedium).foregroundStyle(KedvioTheme.ink)
+                Text(
+                    Self.status(
+                        saving: saving.count, of: rows.count + idle.count,
+                        quiet: idle.filter { agentsOn.contains($0) || !tools(for: $0.rawValue).isEmpty }.map(\.rawValue))
+                )
+                .font(KedvioFont.bodyMedium).foregroundStyle(KedvioTheme.ink)
                 // One client holds 100%, so the bar would say nothing its card doesn't.
                 if saving.count > 1 { ShareStrip(rows: saving, total: total) }
             }
@@ -38,7 +42,7 @@ struct ClientActivityList: View {
                 }
             }
             ForEach(idle, id: \.self) { client in
-                IdleClientCard(client: client, tools: tools(for: client.rawValue))
+                IdleClientCard(client: client, on: agentsOn.contains(client), tools: tools(for: client.rawValue))
             }
         }
     }
@@ -54,12 +58,14 @@ struct ClientActivityList: View {
 
     private func cards(_ rows: [ClientBreakdown.Row], total: Int) -> some View {
         ForEach(rows, id: \.name) { row in
-            ClientCard(row: row, total: total, days: days.map(\.date),
-                       records: records.filter { $0.clientName == row.name },
-                       commands: commands.filter { $0.client != nil && $0.clientName == row.name },
-                       tools: tools(for: row.name), toolRows: toolRows(rows), wide: rows.count == 1,
-                       open: { openEvents(row.name) })
-                .frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            ClientCard(
+                row: row, total: total, days: days.map(\.date),
+                records: records.filter { $0.clientName == row.name },
+                commands: commands.filter { $0.client != nil && $0.clientName == row.name },
+                tools: tools(for: row.name), toolRows: toolRows(rows), wide: rows.count == 1,
+                open: { openEvents(row.name) }
+            )
+            .frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }
 
@@ -114,7 +120,8 @@ private struct ClientCard: View {
     /// How much smaller measured output got, 0…1; nil when nothing was measured.
     private var reduction: Double? {
         let measured = records.filter { !$0.isHook && $0.inputBytes > 0 }
-        let input = measured.map(\.inputBytes).reduce(0, +), output = measured.map(\.outputBytes).reduce(0, +)
+        let input = measured.map(\.inputBytes).reduce(0, +)
+        let output = measured.map(\.outputBytes).reduce(0, +)
         return input > 0 ? max(0, 1 - Double(output) / Double(input)) : nil
     }
 
@@ -130,8 +137,11 @@ private struct ClientCard: View {
                 // The only client with data: summary, trend and tools side by side, so one card
                 // doesn't stretch a narrow layout across the page.
                 HStack(alignment: .top, spacing: KedvioTheme.Space.xxxl) {
-                    VStack(alignment: .leading, spacing: 12) { summary; meters }
-                        .frame(width: 260, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 12) {
+                        summary
+                        meters
+                    }
+                    .frame(width: 260, alignment: .leading)
                     ClientTrend(values: daily, days: days).frame(maxWidth: .infinity)
                     topToolsList.frame(width: 280, alignment: .leading)
                 }
@@ -169,8 +179,11 @@ private struct ClientCard: View {
     }
 
     private var header: some View {
-        ClientHeader(name: row.name, detail: "\(row.events.usFormatted()) \(row.events == 1 ? "event" : "events")"
-                     + (row.latest.map { " · " + ClientBreakdown.lastActive($0) } ?? "")) {
+        ClientHeader(
+            name: row.name,
+            detail: "\(row.events.usFormatted()) \(row.events == 1 ? "event" : "events")"
+                + (row.latest.map { " · " + ClientBreakdown.lastActive($0) } ?? "")
+        ) {
             if (row.saved ?? 0) > 0 { StatusPill(.ok, "Saving") }
             SectionLink("Events", action: open).help("Show events from " + row.name)
         }
@@ -299,12 +312,17 @@ struct ClientStrip<Trailing: View>: View {
 /// A client with nothing in the range: its name, whether Kedvio is set up there, and which tools.
 private struct IdleClientCard: View {
     let client: Client
+    /// Output folding is on here.
+    let on: Bool
     let tools: [String]
 
     var body: some View {
-        ClientStrip(name: client.rawValue,
-                    pill: StatusPill(tools.isEmpty ? .warn : .neutral, tools.isEmpty ? "Not set up" : "Quiet"),
-                    text: tools.isEmpty ? "Not set up. Add Kedvio's tools on the Tools page." : "Set up, nothing recorded in this range.") {
+        let unset = !on && tools.isEmpty
+        ClientStrip(
+            name: client.rawValue,
+            pill: StatusPill(unset ? .warn : .neutral, unset ? "Not set up" : "Quiet"),
+            text: unset ? "Not set up. Add Kedvio's tools on the Tools page." : "Set up, nothing recorded in this range."
+        ) {
             if !tools.isEmpty { SetUpPills(tools: tools, wraps: false) }
         }
         .accessibilityElement(children: .combine)
@@ -325,16 +343,16 @@ private struct SetUpPills: View {
     }
 
     private var pills: some View {
-            ForEach(tools, id: \.self) { tool in
-                HStack(spacing: 5) {
-                    Circle().fill(KedvioTheme.signal).frame(width: 5, height: 5)
-                    Text(Self.short(tool)).font(KedvioFont.footnote).foregroundStyle(KedvioTheme.inkSecondary)
-                }
-                .padding(.horizontal, 7).frame(height: 20)
-                .background(KedvioTheme.signal.opacity(0.1), in: Capsule())
-                .lineLimit(1)
-                .help(tool)
+        ForEach(tools, id: \.self) { tool in
+            HStack(spacing: 5) {
+                Circle().fill(KedvioTheme.signal).frame(width: 5, height: 5)
+                Text(Self.short(tool)).font(KedvioFont.footnote).foregroundStyle(KedvioTheme.inkSecondary)
             }
+            .padding(.horizontal, 7).frame(height: 20)
+            .background(KedvioTheme.signal.opacity(0.1), in: Capsule())
+            .lineLimit(1)
+            .help(tool)
+        }
     }
 
     /// "RTK (Rust Token Killer)" → "RTK": the full name shows on hover.
@@ -384,7 +402,8 @@ private struct ShareStrip: View {
         }
         .monospacedDigit()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Share of savings: " + rows.enumerated().map { "\($0.element.name) \(shares[$0.offset]) percent" }.joined(separator: ", "))
+        .accessibilityLabel(
+            "Share of savings: " + rows.enumerated().map { "\($0.element.name) \(shares[$0.offset]) percent" }.joined(separator: ", "))
     }
 }
 
@@ -450,7 +469,9 @@ private struct ClientTrend: View {
             .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
             GeometryReader { proxy in
                 let step = values.count > 1 ? proxy.size.width / CGFloat(values.count - 1) : 0
-                let points = values.indices.map { CGPoint(x: CGFloat($0) * step, y: 2 + (height - 3) * (1 - CGFloat(values[$0]) / CGFloat(peak))) }
+                let points = values.indices.map {
+                    CGPoint(x: CGFloat($0) * step, y: 2 + (height - 3) * (1 - CGFloat(values[$0]) / CGFloat(peak)))
+                }
                 let line = Path { path in
                     guard let first = points.first else { return }
                     path.move(to: first)
@@ -562,10 +583,11 @@ enum ClientBreakdown {
             let events = groups[name, default: []]
             let folds = ActivityDay(date: .now, records: events).estimatedTokens
             let saved = folds == nil && commandSaved[name] == nil ? nil : (folds ?? 0) + (commandSaved[name] ?? 0)
-            return Row(name: name, events: events.count, saved: saved,
-                       viaRTK: events.allSatisfy { $0.source == "rtk" },
-                       fraction: Double(events.count) / Double(total), share: shares[index],
-                       latest: events.map(\.timestamp).max())
+            return Row(
+                name: name, events: events.count, saved: saved,
+                viaRTK: events.allSatisfy { $0.source == "rtk" },
+                fraction: Double(events.count) / Double(total), share: shares[index],
+                latest: events.map(\.timestamp).max())
         }
     }
 
@@ -583,7 +605,8 @@ enum ClientBreakdown {
         var floors = exact.map { Int($0.rounded(.down)) }
         let short = 100 - floors.reduce(0, +)
         let order = exact.indices.sorted {
-            let a = exact[$0] - Double(floors[$0]), b = exact[$1] - Double(floors[$1])
+            let a = exact[$0] - Double(floors[$0])
+            let b = exact[$1] - Double(floors[$1])
             return a == b ? $0 < $1 : a > b
         }
         for index in order.prefix(short) { floors[index] += 1 }
@@ -611,16 +634,22 @@ enum ClientBreakdown {
         let activeDays = Set(records.map { Calendar.current.startOfDay(for: $0.timestamp) }).count
         let top = rows.first
         return [
-            KPICell("Clients active", value: rows.count.usFormatted(), unit: "of \(Client.allCases.count)",
-                    note: idle.isEmpty ? "Every supported client" : idle.joined(separator: ", ") + " idle"),
-            KPICell("Top client", value: top.map { "\($0.share)" }, unit: top == nil ? nil : "%",
-                    note: top.map { "\($0.name) · \($0.events.usFormatted()) events" }),
-            KPICell("Tokens saved", value: saved.map(KedvioFormat.compact),
-                    note: saved == nil ? "Nothing measured" : unmatched > 0
+            KPICell(
+                "Clients active", value: rows.count.usFormatted(), unit: "of \(Client.allCases.count)",
+                note: idle.isEmpty ? "Every supported client" : idle.joined(separator: ", ") + " idle"),
+            KPICell(
+                "Top client", value: top.map { "\($0.share)" }, unit: top == nil ? nil : "%",
+                note: top.map { "\($0.name) · \($0.events.usFormatted()) events" }),
+            KPICell(
+                "Tokens saved", value: saved.map(KedvioFormat.compact),
+                note: saved == nil
+                    ? "Nothing measured"
+                    : unmatched > 0
                         ? "~\(KedvioFormat.compact(unmatched)) with no known client" : "Folds and RTK commands",
-                    valueTint: saved == nil ? nil : KedvioTheme.signal),
-            KPICell("Events", value: KedvioFormat.compact(records.count),
-                    note: "on \(activeDays) \(activeDays == 1 ? "day" : "days")"),
+                valueTint: saved == nil ? nil : KedvioTheme.signal),
+            KPICell(
+                "Events", value: KedvioFormat.compact(records.count),
+                note: "on \(activeDays) \(activeDays == 1 ? "day" : "days")"),
         ]
     }
 
@@ -706,5 +735,3 @@ enum BreakdownTable {
         return max(fraction, 0).formatted(.percent.precision(.fractionLength(0)).locale(KedvioFormat.us))
     }
 }
-
-

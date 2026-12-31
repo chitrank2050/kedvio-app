@@ -96,7 +96,10 @@ struct TranscriptChange: Identifiable {
 /// `disconnect-mcp`). Connecting needs at least one explicit read-only workspace grant; artifact
 /// grants are optional. `client` is the CLI's id, which includes MCP-only clients (vscode, antigravity).
 struct MCPChange: Identifiable {
-    enum Action: String { case connect = "connect-mcp", disconnect = "disconnect-mcp" }
+    enum Action: String {
+        case connect = "connect-mcp"
+        case disconnect = "disconnect-mcp"
+    }
     let action: Action
     let client: String
     var clientName: String
@@ -161,7 +164,8 @@ enum ReviewRequest {
         case .tool(let request): "\(request.action.verb) \(request.entry.tool.name)"
         case .recording(let request): request.enabled ? "Turn on output recording" : "Turn off output recording"
         case .optimizer(let request): request.enabled ? "Turn on the optimizer" : "Turn off the optimizer"
-        case .transcripts(let request): request.enabled ? "Allow reading \(request.client.name) transcripts" : "Stop reading \(request.client.name) transcripts"
+        case .transcripts(let request):
+            request.enabled ? "Allow reading \(request.client.name) transcripts" : "Stop reading \(request.client.name) transcripts"
         case .mcp(let request): request.action == .connect ? "Connect the Kedvio MCP server" : "Disconnect the Kedvio MCP server"
         case .learnedRules(let request):
             "Add \(request.ruleIDs.count == 1 ? "1 guideline" : "\(request.ruleIDs.count) guidelines") to \((request.target as NSString).lastPathComponent)"
@@ -176,14 +180,18 @@ enum ReviewRequest {
                 ? "Removes Kedvio's \(request.entry.tool.name) registration from \(request.scope)"
                 : request.scope.isEmpty ? request.entry.tool.name : "For \(request.scope)"
         case .recording(let request):
-            request.enabled ? "Records tool output on this Mac from now on" : "Stops recording new tool output; past records stay"
+            request.enabled
+                ? "Records token counts on this Mac from now on, never the output itself"
+                : "Stops recording new token counts; past records stay"
         case .optimizer(let request): "For \(request.client.rawValue)"
         case .setup(let request): request.tools.map(\.name).joined(separator: ", ")
         case .prune(let request): "Moves artifacts older than \(request.days) days or above \(request.maxMb) MB into a backup"
         case .removeAll(let request):
             "Removes Kedvio's registrations from \(request.clients.map(\.rawValue).joined(separator: ", ")); the CLI and your data stay"
         case .transcripts(let request):
-            request.enabled ? (request.client == .codex ? "Token counts and limits from " : "Token counts from ") + request.client.root : "Stops new reads; counts already read stay on this Mac"
+            request.enabled
+                ? (request.client == .codex ? "Token counts and limits from " : "Token counts from ") + request.client.root
+                : "Stops new reads; counts already read stay on this Mac"
         case .mcp(let request):
             request.action == .disconnect
                 ? "Removes the Kedvio MCP server from \(request.clientName)"
@@ -281,8 +289,17 @@ struct ChangePreview {
         let message: String?
     }
 
-    enum ApplyFailure: Error {
+    enum ApplyFailure: LocalizedError {
         case stale
+        /// The CLI hasn't finished, so its record isn't a result yet.
+        case unfinished
+
+        var errorDescription: String? {
+            switch self {
+            case .stale: ChangePreview.staleMessage
+            case .unfinished: "The change is still running. Check again in a moment."
+            }
+        }
     }
 
     /// The reviewed plan expired before the person applied it.
@@ -333,7 +350,7 @@ struct ChangePreview {
         case .tool(let request):
             let clients = request.clients.map(\.coreID)
             guard !clients.isEmpty,
-                  request.entry.tool.requiresClientExecutable == (request.clientExecutable != nil)
+                request.entry.tool.requiresClientExecutable == (request.clientExecutable != nil)
             else { throw CoreCatalogue.Failure.incompatible }
             return ["--action", request.action.rawValue, "--tool-id", request.entry.tool.id]
                 + clients.flatMap { ["--managed-client", $0] }
@@ -374,23 +391,27 @@ struct ChangePreview {
         return try await Task.detached(priority: .userInitiated) {
             let executable = try executable ?? CoreCatalogue.resolveExecutable()
             let arguments = try Self.arguments(for: change)
-            let output = try CoreCatalogue.run(["manage", "plan", "--json"] + arguments,
-                                               executable: executable, timeout: .read, acceptFailureOutput: true)
+            let output = try CoreCatalogue.run(
+                ["manage", "plan", "--json"] + arguments,
+                executable: executable, timeout: .read, acceptFailureOutput: true)
             let decoder = JSONDecoder()
             decoder.keyDecodingStrategy = .convertFromSnakeCase
             if let rejection = try? decoder.decode(Rejection.self, from: output),
-               rejection.schema == 1, rejection.error.code == "shared_installation" {
+                rejection.schema == 1, rejection.error.code == "shared_installation"
+            {
                 throw PreviewFailure.sharedTool
             }
             if let rejection = try? decoder.decode(Rejection.self, from: output), rejection.schema == 1 {
                 // Show the CLI's own reason, without its machine code prefix.
                 let message = rejection.error.message ?? rejection.error.code
-                let readable = message.hasPrefix(rejection.error.code + ": ") ? String(message.dropFirst(rejection.error.code.count + 2)) : message
+                let readable =
+                    message.hasPrefix(rejection.error.code + ": ") ? String(message.dropFirst(rejection.error.code.count + 2)) : message
                 throw PreviewFailure.refused(readable.prefix(1).uppercased() + readable.dropFirst())
             }
             guard let plan = try? decoder.decode(Response.self, from: output),
-                  plan.schema == 1, matches(plan.request, change),
-                  !plan.id.isEmpty, !plan.effects.isEmpty else {
+                plan.schema == 1, matches(plan.request, change),
+                !plan.id.isEmpty, !plan.effects.isEmpty
+            else {
                 throw CoreCatalogue.Failure.incompatible
             }
             return ChangePreview(
@@ -491,14 +512,17 @@ struct ChangePreview {
         )
         let decoder = JSONDecoder()
         if let rejection = try? decoder.decode(Rejection.self, from: output),
-           rejection.schema == 1,
-           ["stale_plan", "expired_plan"].contains(rejection.error.code) {
+            rejection.schema == 1,
+            ["stale_plan", "expired_plan"].contains(rejection.error.code)
+        {
             throw ApplyFailure.stale
         }
         guard let result = try? decoder.decode(Result.self, from: output),
-              result.schema == 1, result.id == id else {
+            result.schema == 1, result.id == id
+        else {
             throw CoreCatalogue.Failure.incompatible
         }
+        guard !["pending", "running"].contains(result.status) else { throw ApplyFailure.unfinished }
         return result
     }
 }

@@ -10,7 +10,8 @@ let package = Package(
     ],
     targets: [
         .executableTarget(name: "KedvioWorkspace", dependencies: [.product(name: "Sparkle", package: "Sparkle")]),
-        .testTarget(name: "KedvioWorkspaceTests", dependencies: ["KedvioWorkspace"],
-                    path: "Tests/KedvioWorkspaceTests")
+        .testTarget(
+            name: "KedvioWorkspaceTests", dependencies: ["KedvioWorkspace"],
+            path: "Tests/KedvioWorkspaceTests"),
     ]
 )

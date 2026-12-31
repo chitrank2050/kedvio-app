@@ -16,19 +16,25 @@ struct MapReport {
     let totalModules: Int
     let omittedModules: Int
     private(set) var modules: [Module] = []
+    /// Source files the CLI left out for being too large to read.
+    private(set) var tooLarge = 0
 
     /// Nil when the text doesn't start with the CLI's `… N shown, N omitted (N total).` line.
     init?(digest: String, budget: Int) {
         let lines = digest.split(whereSeparator: \.isNewline)
         guard let counts = lines.first?.wholeMatch(of: /.*: \d+ shown, (\d+) omitted \((\d+) total\)\./),
-              let omitted = Int(counts.1), let total = Int(counts.2) else { return nil }
+            let omitted = Int(counts.1), let total = Int(counts.2)
+        else { return nil }
         self.digest = digest
         self.budget = budget
         omittedModules = omitted
         totalModules = total
         for line in lines.dropFirst() {
-            if line.hasPrefix("\""), let end = line.range(of: "\" rank=", options: .backwards),
-               let path = try? JSONDecoder().decode(String.self, from: Data((line[..<end.lowerBound] + "\"").utf8)) {
+            if let left = line.prefixMatch(of: /Left out (\d+) source files? too large to read/) {
+                tooLarge = Int(left.1) ?? 0
+            } else if line.hasPrefix("\""), let end = line.range(of: "\" rank=", options: .backwards),
+                let path = try? JSONDecoder().decode(String.self, from: Data((line[..<end.lowerBound] + "\"").utf8))
+            {
                 modules.append(Module(path: path, rank: Double(line[end.upperBound...]) ?? 0))
             } else if !modules.isEmpty {
                 let detail = line.drop { $0 == " " }
@@ -48,10 +54,13 @@ struct MapReport {
 
 @MainActor
 final class MapState: ContextRun<MapReport> {
-    @Published var workspace = ContextWorkspace.initial { didSet { if workspace != oldValue { forgetFailure() } } }
+    @Published var workspace = ContextWorkspace.initial { didSet { if workspace != oldValue { forget() } } }
     @Published var focus = ""
     @Published var maxTokens = "4000" {
-        didSet { let clean = digits(maxTokens); if clean != maxTokens { maxTokens = clean } }
+        didSet {
+            let clean = digits(maxTokens)
+            if clean != maxTokens { maxTokens = clean }
+        }
     }
     var canRun: Bool { !workspace.trimmed.isEmpty && (Int(maxTokens) ?? 0) > 0 }
 
@@ -96,11 +105,16 @@ struct MapView: View {
     }
 
     var body: some View {
-        KedvioPage(title: "Workspace map", subtitle: ContextPath.subtitle("Rank modules by use and build a digest", in: state.workspace),
-                   inlineAction: AnyView(
-                       ContextToolRunButton(title: state.load.value == nil ? "Generate map" : "Generate again", busy: state.load.isLoading, disabled: !state.canRun, symbol: "map",
-                                            prominent: state.load.value == nil) { state.run() }
-                   )) {
+        KedvioPage(
+            title: "Workspace map", subtitle: ContextPath.subtitle("Rank modules by use and build a digest", in: state.workspace),
+            inlineAction: AnyView(
+                ContextToolRunButton(
+                    title: state.load.value == nil ? "Generate map" : "Generate again", busy: state.load.isLoading, disabled: !state.canRun,
+                    symbol: "map",
+                    prominent: state.load.value == nil
+                ) { state.run() }
+            )
+        ) {
             EmptyView()
         } content: {
             KedvioCard(nil, padding: 12) {
@@ -115,20 +129,28 @@ struct MapView: View {
             }
             switch state.load {
             case .idle:
-                ContextPlaceholder(title: "No map yet",
-                           detail: "Ranks the folder's Rust, TypeScript, JavaScript, Python and Swift modules by how much the rest of the code uses them, with their main signatures, and writes a digest that fits the token budget. Nothing is written.",
-                           action: state.workspace.trimmed.isEmpty ? "Choose folder" : nil,
-                           perform: { choosePath(into: $state.workspace) },
-                           footnote: state.workspace.trimmed.isEmpty ? "Or paste a path in the Workspace field above" : state.canRun ? "Press ⌘↩ or Generate map above" : "Set a token budget above to start")
+                ContextPlaceholder(
+                    title: "No map yet",
+                    detail:
+                        "Ranks the folder's Rust, TypeScript, JavaScript, Python and Swift modules by how much the rest of the code uses them, with their main signatures, and writes a digest that fits the token budget. Nothing is written.",
+                    action: state.workspace.trimmed.isEmpty ? "Choose folder" : nil,
+                    perform: { choosePath(into: $state.workspace) },
+                    footnote: state.workspace.trimmed.isEmpty
+                        ? "Or paste a path in the Workspace field above"
+                        : state.canRun ? "Press ⌘↩ or Generate map above" : "Set a token budget above to start")
             case .loading:
                 ContextToolProgress(label: "Ranking modules…", cancel: state.cancel)
             case .failed(let message):
-                ContextPlaceholder(title: "Couldn't generate the map", detail: message,
-                                   action: "Choose folder", perform: { choosePath(into: $state.workspace) })
+                ContextPlaceholder(
+                    title: "Couldn't generate the map", detail: message,
+                    action: "Choose folder", perform: { choosePath(into: $state.workspace) })
             case .loaded(let report) where report.totalModules == 0:
-                ContextPlaceholder(title: "Nothing to map here",
-                                   detail: "Map reads Rust, TypeScript, JavaScript, Python and Swift files, and found none in this folder\(state.focus.trimmed.isEmpty ? "" : " and focus path").",
-                                   action: "Choose folder", perform: { choosePath(into: $state.workspace) })
+                ContextPlaceholder(
+                    title: "Nothing to map here",
+                    detail: report.tooLarge > 0
+                        ? "\(report.tooLarge == 1 ? "The only source file here is" : "All \(report.tooLarge.usFormatted()) source files here are") too large to read."
+                        : "Map reads Rust, TypeScript, JavaScript, Python and Swift files, and found none in this folder\(state.focus.trimmed.isEmpty ? "" : " and focus path").",
+                    action: "Choose folder", perform: { choosePath(into: $state.workspace) })
             case .loaded(let report):
                 let top = report.modules.map(\.rank).max() ?? 1
                 // ponytail: equal ranks make every bar full, which says nothing, so hide them.
@@ -176,7 +198,9 @@ struct MapView: View {
             }
         } footer: {
             Label("Same in Terminal", systemImage: "terminal").foregroundStyle(KedvioTheme.inkTertiary)
-            CommandChip(command: KedvioCLI.display(MapState.arguments(workspace: ContextPath.footer(state.workspace), focus: state.focus, maxTokens: state.maxTokens)))
+            CommandChip(
+                command: KedvioCLI.display(
+                    MapState.arguments(workspace: ContextPath.footer(state.workspace), focus: state.focus, maxTokens: state.maxTokens)))
             Spacer()
             FooterNote("Read-only · nothing is written")
         }
@@ -192,16 +216,22 @@ struct MapView: View {
             HStack(spacing: KedvioTheme.Space.m) {
                 Text("≈\(KedvioFormat.compact(tokens)) of \(report.budget.usFormatted()) tokens").monospacedDigit()
                 // The result's next step is the one filled button.
-                Button { Pasteboard.copy(report.digest) } label: { Label("Copy digest", systemImage: "doc.on.doc") }
-                    .buttonStyle(.kedvioPrimary).controlSize(.small)
+                Button {
+                    Pasteboard.copy(report.digest)
+                } label: {
+                    Label("Copy digest", systemImage: "doc.on.doc")
+                }
+                .buttonStyle(.kedvioPrimary).controlSize(.small)
             }
             .help("Copy the text digest an agent reads")
         } content: {
             VStack(spacing: KedvioTheme.Space.m) {
                 ContextBudgetBar(value: Double(tokens) / Double(max(report.budget, 1)))
-                Text("\(report.modules.count.usFormatted()) \(report.modules.count == 1 ? "module" : "modules") fit · \(report.omittedModules.usFormatted()) left out")
-                    .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(
+                    "\(report.modules.count.usFormatted()) \(report.modules.count == 1 ? "module" : "modules") fit · \(report.omittedModules.usFormatted()) left out"
+                )
+                .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkTertiary)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 ScrollView([.vertical, .horizontal]) {
                     Text(report.digest).font(KedvioFont.mono).foregroundStyle(KedvioTheme.inkSecondary)
                         .textSelection(.enabled)
@@ -210,8 +240,9 @@ struct MapView: View {
                         .padding(KedvioTheme.Space.l)
                 }
                 .keyboardScrolls()
-                .background(KedvioTheme.surfaceSunken,
-                            in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous))
+                .background(
+                    KedvioTheme.surfaceSunken,
+                    in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous))
             }
             .frame(height: resultHeight)
         }

@@ -27,13 +27,16 @@ struct RecordedEvent: Decodable, Identifiable {
     /// `commandCategory`, and `inputBytes` the size of the text the response added.
     var toolFailed: Bool? = nil
 
-    /// No single output comes near a terabyte, and a million such events still add up safely.
+    /// No size is negative and no single output comes near a terabyte, and a million such events still add up safely.
     var hasPlausibleCounts: Bool {
-        [inputBytes, outputBytes, measuredInputTokens, measuredOutputTokens, rtkSavedTokens, durationMs]
-            .allSatisfy { abs(Double($0 ?? 0)) < 1e12 }
+        [inputBytes, outputBytes, measuredInputTokens, measuredOutputTokens, durationMs]
+            .allSatisfy { (0..<1e12).contains(Double($0 ?? 0)) } && abs(Double(rtkSavedTokens ?? 0)) < 1e12
     }
 
-    enum CodingKeys: String, CodingKey { case timestamp, client, source, tool, inputBytes, outputBytes, measuredInputTokens, measuredOutputTokens, failedOpen, commandCategory, durationMs, toolFailed }
+    enum CodingKeys: String, CodingKey {
+        case timestamp, client, source, tool, inputBytes, outputBytes, measuredInputTokens, measuredOutputTokens, failedOpen,
+            commandCategory, durationMs, toolFailed
+    }
 }
 
 struct DashboardTotals: Decodable {
@@ -46,9 +49,6 @@ struct DashboardTotals: Decodable {
         let status: String
         let totalCommands: Int?
         let estimatedTokensSaved: Int?
-        var estimatedInputTokens: Int? = nil
-        var estimatedOutputTokens: Int? = nil
-        var averageSavingsPercent: Double? = nil
         /// RTK's own per-day estimates; absent from cores before 0.4.3.
         var daily: [Day]? = nil
 
@@ -87,13 +87,19 @@ struct DashboardTotals: Decodable {
         private var datedDays: [(date: Date, day: Day)] {
             guard status == "available", let daily else { return [] }
             let calendar = Calendar.current
+            // RTK writes Gregorian dates whatever calendar this Mac uses.
+            var gregorian = Calendar(identifier: .gregorian)
+            gregorian.timeZone = calendar.timeZone
             return daily.compactMap { day in
                 // Impossible counts would overflow when a range is added up.
-                guard [day.commands, day.savedTokens, day.inputTokens ?? 0, day.outputTokens ?? 0]
-                    .allSatisfy({ abs(Double($0)) < 1e12 }) else { return nil }
+                guard
+                    [day.commands, day.savedTokens, day.inputTokens ?? 0, day.outputTokens ?? 0]
+                        .allSatisfy({ abs(Double($0)) < 1e12 })
+                else { return nil }
                 let parts = day.date.split(separator: "-").compactMap { Int($0) }
                 guard parts.count == 3,
-                      let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return nil }
+                    let date = gregorian.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+                else { return nil }
                 return (calendar.startOfDay(for: date), day)
             }
         }
@@ -132,11 +138,13 @@ extension DashboardTotals {
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         // No history saves a hundred billion tokens: the CLI added up an impossible size.
         guard ledgerStatus == "corrupt" || (estimatedTokensSaved ?? 0) > 100_000_000_000,
-              let read = try? ActivitySources.readEvents(since: .distantPast, until: .distantFuture, decoder: decoder) else { return self }
+            let read = try? ActivitySources.readEvents(since: .distantPast, until: .distantFuture, decoder: decoder)
+        else { return self }
         let events = read.events.filter { !$0.isToolCall }
         let tokens = ActivityDay(date: .now, records: events).estimatedTokens ?? 0
-        return Self(ledgerStatus: "available", eventCount: events.count, estimatedTokensSaved: tokens,
-                    rtkSummary: rtkSummary)
+        return Self(
+            ledgerStatus: "available", eventCount: events.count, estimatedTokensSaved: tokens,
+            rtkSummary: rtkSummary)
     }
 }
 
@@ -161,7 +169,7 @@ struct ActivitySources {
         guard summary.isEmpty, let rtkCommands else { return summary }
         let calendar = Calendar.current
         return rtkCommands.reduce(into: [:]) { result, row in
-            guard let saved = row.rtkSavedTokens else { return }
+            guard !row.rtkExcluded, let saved = row.rtkSavedTokens else { return }
             result[calendar.startOfDay(for: row.timestamp), default: 0] += saved
         }
     }
@@ -198,12 +206,14 @@ struct ActivitySources {
     /// rewrites aren't loaded yet, so they would show without a client.
     func rtkCommands(in days: [ActivityDay], rewrites: [RecordedEvent] = [], until: Date? = nil) -> [RecordedEvent]? {
         guard let rtkCommands, let first = days.first?.date, let last = days.last?.date,
-              let next = Calendar.current.date(byAdding: .day, value: 1, to: last) else { return nil }
+            let next = Calendar.current.date(byAdding: .day, value: 1, to: last)
+        else { return nil }
         let end = min(next, until ?? next)
         let key = PeriodKey(first: first, end: end, rewrites: rewrites.count)
         if let known = matched.withLock({ $0[key] }) { return known }
-        let rows = Self.attribute(rtkCommands.filter { $0.timestamp >= first && $0.timestamp < end },
-                                  rewrites: rewrites.filter(\.isHook))
+        let rows = Self.attribute(
+            rtkCommands.filter { $0.timestamp >= first && $0.timestamp < end },
+            rewrites: rewrites.filter(\.isHook))
         matched.withLock { $0[key] = rows }
         return rows
     }
@@ -224,26 +234,30 @@ struct ActivitySources {
             let end = result[index].timestamp
             let start = end.addingTimeInterval(-Double(result[index].durationMs ?? 0) / 1000)
             // Last rewrite at or just before the start (half a second of clock slack).
-            var low = 0, high = hooks.count
+            var low = 0
+            var high = hooks.count
             while low < high {
                 let middle = (low + high) / 2
                 if hooks[middle].timestamp <= start.addingTimeInterval(0.5) { low = middle + 1 } else { high = middle }
             }
+            let source: String
             if low > 0, start.timeIntervalSince(hooks[low - 1].timestamp) <= window, let client = hooks[low - 1].client {
-                result[index].client = client
+                source = client
             } else if let chain = previous, abs(start.timeIntervalSince(chain.end)) <= 1 {
-                result[index].client = chain.client
+                source = chain.client
             } else if low > 0, start.timeIntervalSince(hooks[low - 1].timestamp) <= 600,
-                      let client = hooks[low - 1].client,
-                      !codex.contains(where: { $0 >= start.addingTimeInterval(-120) && $0 <= end.addingTimeInterval(120) }) {
+                let client = hooks[low - 1].client,
+                !codex.contains(where: { $0 >= start.addingTimeInterval(-120) && $0 <= end.addingTimeInterval(120) })
+            {
                 // A later step of a long rewritten line (`build; check; ls`): the rewrite fired
                 // minutes before. Taken only while Codex ran nothing nearby, since Codex's approved
                 // commands land in the same history without a rewrite.
-                result[index].client = client
+                source = client
             } else {
                 continue
             }
-            previous = (end, result[index].client!)
+            result[index].client = source
+            previous = (end, source)
         }
         return result
     }
@@ -252,7 +266,8 @@ struct ActivitySources {
     /// one before, that instant included, and drops the rows already held from it. A page that fails
     /// leaves the newer ones in place and says where they stop. Nil rows: this core can't list them.
     static func allCommands(_ page: (_ until: String?) throws -> RTKCommandsPayload.Report?)
-        -> (rows: [RTKCommandsPayload.Row]?, issue: String?) {
+        -> (rows: [RTKCommandsPayload.Row]?, issue: String?)
+    {
         var rows: [RTKCommandsPayload.Row] = []
         for number in 1...pageLimit {
             let report: RTKCommandsPayload.Report?
@@ -277,7 +292,8 @@ struct ActivitySources {
     }
 
     private static func date(_ row: RTKCommandsPayload.Row) -> Date? {
-        (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(row.timestamp)) ?? (try? Date.ISO8601FormatStyle().parse(row.timestamp))
+        (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(row.timestamp))
+            ?? (try? Date.ISO8601FormatStyle().parse(row.timestamp))
     }
 
     private static func day(_ row: RTKCommandsPayload.Row) -> String {
@@ -288,22 +304,27 @@ struct ActivitySources {
         let since = Calendar.current.date(byAdding: .day, value: -commandDays, to: .now) ?? .now
         let stamp = since.formatted(.iso8601)
         let (rows, issue) = allCommands { until in
-            let data = try CoreCatalogue.run(["savings", "--json", "--include-rtk-commands", "--since", stamp]
-                                             + (until.map { ["--until", $0] } ?? []), timeout: .read, limit: pageBytes)
+            let data = try CoreCatalogue.run(
+                ["savings", "--json", "--include-rtk-commands", "--since", stamp]
+                    + (until.map { ["--until", $0] } ?? []), timeout: .read, limit: pageBytes)
             do { return try decoder.decode(RTKCommandsPayload.self, from: data).rtkCommands } catch {
-                throw CoreCatalogue.Failure.failed(command: "kedvio savings", reason: "It returned output this version of the app can't read.")
+                throw CoreCatalogue.Failure.failed(
+                    command: "kedvio savings", reason: "It returned output this version of the app can't read.")
             }
         }
-        return (rows?.enumerated().compactMap { index, row in
-            guard let date = date(row) else { return nil }
-            let event = RecordedEvent(id: -1 - index, timestamp: date, client: row.codexSandbox ? "codex" : nil,
-                                 source: RecordedEvent.rtkCommandSource, tool: "rtk", inputBytes: 0,
-                                 measuredInputTokens: row.inputTokens, measuredOutputTokens: row.outputTokens,
-                                 outputBytes: 0, commandCategory: row.category, commandLabel: row.label,
-                                 rtkSavedTokens: row.savedTokens, durationMs: row.durationMs,
-                                 rtkExcluded: row.excludedFromTotals ?? false)
-            return event.hasPlausibleCounts ? event : nil
-        }, issue)
+        return (
+            rows?.enumerated().compactMap { index, row in
+                guard let date = date(row) else { return nil }
+                let event = RecordedEvent(
+                    id: -1 - index, timestamp: date, client: row.codexSandbox ? "codex" : nil,
+                    source: RecordedEvent.rtkCommandSource, tool: "rtk", inputBytes: 0,
+                    measuredInputTokens: row.inputTokens, measuredOutputTokens: row.outputTokens,
+                    outputBytes: 0, commandCategory: row.category, commandLabel: row.label,
+                    rtkSavedTokens: row.savedTokens, durationMs: row.durationMs,
+                    rtkExcluded: row.excludedFromTotals ?? false)
+                return event.hasPlausibleCounts ? event : nil
+            }, issue
+        )
     }
 
     /// The history in range, newest first, and how many damaged lines were passed over to read it.
@@ -315,12 +336,14 @@ struct ActivitySources {
             return try Date.ISO8601FormatStyle().parse(value)
         }
         let (snapshot, skipped) = try readSnapshot(ledger, decoder: decoder)
-        return (snapshot.enumerated().compactMap { index, value -> RecordedEvent? in
-            guard value.timestamp >= start, value.timestamp <= end, value.source != "schema_compact" else { return nil }
-            var event = value
-            event.id = index
-            return event
-        }.sorted { ($0.timestamp, $0.id) > ($1.timestamp, $1.id) }, skipped)
+        return (
+            snapshot.enumerated().compactMap { index, value -> RecordedEvent? in
+                guard value.timestamp >= start, value.timestamp <= end, value.source != "schema_compact" else { return nil }
+                var event = value
+                event.id = index
+                return event
+            }.sorted { ($0.timestamp, $0.id) > ($1.timestamp, $1.id) }, skipped
+        )
     }
 
     struct Header: Decodable {
@@ -348,21 +371,23 @@ struct ActivitySources {
         let (batch, sealed, skippedSealed) = try readLedger(directory.appendingPathComponent(hash + ".batch"), decoder: decoder)
         let (_, pending, skippedPending) = try readLedger(directory.appendingPathComponent(hash + ".jsonl"), decoder: decoder)
         let staged = batch?.stagingBatch == header?.lastStagingBatch ? [] : sealed
-        return (merged(durable, with: staged + pending),
-                skipped + skippedSealed + skippedPending)
+        return (
+            merged(durable, with: staged + pending),
+            skipped + skippedSealed + skippedPending
+        )
     }
 
-    /// The CLI's own rule, so both count the same events: it trims only when it folds new events in,
-    /// the oldest tool calls past 3,000 first, then the oldest of everything past 10,000.
+    /// The CLI's own rule, so both count the same events: it drops the oldest tool calls past 3,000
+    /// first, then the oldest of everything past 10,000. The file itself can hold more for a while.
     static func merged(_ kept: [RecordedEvent], with new: [RecordedEvent]) -> [RecordedEvent] {
-        guard !new.isEmpty else { return kept }
         let events = (kept + new).sorted { $0.timestamp < $1.timestamp }
         var surplus = events.count { $0.isToolCall } - 3_000
-        return Array(events.filter { event in
-            guard surplus > 0, event.isToolCall else { return true }
-            surplus -= 1
-            return false
-        }.suffix(10_000))
+        return Array(
+            events.filter { event in
+                guard surplus > 0, event.isToolCall else { return true }
+                surplus -= 1
+                return false
+            }.suffix(10_000))
     }
 
     private static func isPrivateDirectory(_ url: URL) -> Bool {
@@ -390,9 +415,12 @@ struct ActivitySources {
             do {
                 let event = try decoder.decode(RecordedEvent.self, from: line)
                 // An impossible size is damage too: adding a few of them up would overflow and crash.
-                guard event.hasPlausibleCounts else { skipped += 1; return nil }
+                guard event.hasPlausibleCounts else {
+                    skipped += 1
+                    return nil
+                }
                 return event
-            } catch where index == lines.count - 2 && data.last != 10 {
+            } catch  where index == lines.count - 2 && data.last != 10 {
                 return nil
             } catch {
                 skipped += 1
@@ -408,7 +436,7 @@ enum KedvioPaths {
     /// The recorded history the Activity pages read.
     static var ledger: URL { root.appendingPathComponent("metrics.jsonl") }
     static var root: URL {
-        ProcessInfo.processInfo.environment["KEDVIO_ROOT"].map { URL(fileURLWithPath: $0) } ??
-            FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Kedvio")
+        ProcessInfo.processInfo.environment["KEDVIO_ROOT"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Kedvio")
     }
 }

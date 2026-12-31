@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 /// The shared runner, driven by `/bin/sh -c` in place of the CLI, so every failure is real.
@@ -67,6 +68,22 @@ import Testing
             if alive { try await Task.sleep(nanoseconds: 100_000_000) }
         }
         #expect(!alive)
+    }
+
+    /// Cancelling between the check and the launch used to let the command run on to its end.
+    @Test func cancellingDuringLaunchStopsTheProcess() async throws {
+        for attempt in 0..<60 {
+            let runner = ProcessRunner(executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["3"], timeout: 10, limit: 1024)
+            let run = Task.detached { try runner.run() }
+            try await Task.sleep(for: .microseconds(attempt * 40))
+            let start = ContinuousClock.now
+            runner.cancel()
+            let result = try await run.value
+            let time = ContinuousClock.now - start
+            #expect(result.cancelled)
+            #expect(time < .seconds(2))
+            if time >= .seconds(2) { return }
+        }
     }
 
     @Test func outputCapEnforced() async {

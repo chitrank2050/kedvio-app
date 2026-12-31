@@ -4,7 +4,8 @@ import SwiftUI
 /// `claude / output_hook: Drifted · enablement: enabled · Owned hook requires …`.
 struct OptimizerMechanism: Hashable {
     enum State: Hashable {
-        case configured, modified, notConfigured, other(String)
+        case configured, modified, notConfigured
+        case other(String)
 
         /// The CLI writes `Configured`, `NotConfigured`, `Drifted`; older builds wrote snake case.
         init(_ raw: String) {
@@ -82,7 +83,8 @@ struct OptimizerReport: Equatable {
     private static func mechanism(_ line: String) -> OptimizerMechanism? {
         let parts = line.components(separatedBy: " · ")
         guard parts.count >= 2, parts[1].hasPrefix("enablement:"),
-              let colon = parts[0].firstIndex(of: ":") else { return nil }
+            let colon = parts[0].firstIndex(of: ":")
+        else { return nil }
         let pair = parts[0][..<colon].components(separatedBy: " / ")
         guard pair.count == 2 else { return nil }
         let trim = { (text: String) in text.trimmingCharacters(in: .whitespaces) }
@@ -132,8 +134,9 @@ struct OptimizerClientRow: Identifiable, Equatable {
             .sorted { (Client.rank($0.element), $0.offset) < (Client.rank($1.element), $1.offset) }
             .map(\.element)
             .map { id in
-                OptimizerClientRow(id: id, client: Client.allCases.first { $0.coreID == id },
-                                   mechanisms: mechanisms.filter { $0.client == id })
+                OptimizerClientRow(
+                    id: id, client: Client.allCases.first { $0.coreID == id },
+                    mechanisms: mechanisms.filter { $0.client == id })
             }
     }
 }
@@ -188,8 +191,11 @@ struct OptimizerFolds: Equatable {
         return CompressionBreakdown.lines(records: mine, rtk: nil, commands: [], range: range)
             .filter { $0.kind == .fold }
             .reduce(into: OptimizerFolds()) {
-                $0.runs += $1.runs; $0.before += $1.before; $0.after += $1.after
-                $0.saved += $1.saved ?? 0; $0.failedOpen += $1.failedOpen
+                $0.runs += $1.runs
+                $0.before += $1.before
+                $0.after += $1.after
+                $0.saved += $1.saved ?? 0
+                $0.failedOpen += $1.failedOpen
             }
     }
 }
@@ -215,7 +221,8 @@ extension OptimizerClientRow {
         let on = status == .configured || status == .modified
         switch mechanisms.first?.mechanism {
         case "output_hook": return on ? "A hook folds Bash output after each command" : "A hook would fold Bash output after each command"
-        case "managed_guidance": return on ? "Managed instructions ask the agent to fold" : "Managed instructions would ask the agent to fold"
+        case "managed_guidance":
+            return on ? "Managed instructions ask the agent to fold" : "Managed instructions would ask the agent to fold"
         case "output_plugin": return on ? "A plugin folds long command output" : "A plugin would fold long command output"
         default: return mechanisms.map(\.mechanism).joined(separator: ", ")
         }
@@ -300,13 +307,16 @@ struct OptimizerView: View {
             let rows = OptimizerClientRow.rows(report)
             banner(report, rows: rows)
             if rows.isEmpty {
-                EmptyCard("No optimizer mechanisms reported",
-                          detail: "The CLI listed no output folding mechanism for any client.") {
+                EmptyCard(
+                    "No optimizer mechanisms reported",
+                    detail: "The CLI listed no output folding mechanism for any client."
+                ) {
                     Button("Refresh") { Task { await state.refresh() } }.buttonStyle(.kedvioSecondary)
                 }
             } else {
                 // Clients with Kedvio's piece get a card, like Clients; the rest an outlined strip.
-                let set = rows.filter(\.isSetUp), rest = rows.filter { !$0.isSetUp }
+                let set = rows.filter(\.isSetUp)
+                let rest = rows.filter { !$0.isSetUp }
                 if !set.isEmpty {
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .top, spacing: KedvioTheme.Metric.gap) { cards(set, min: 280) }
@@ -315,8 +325,10 @@ struct OptimizerView: View {
                     }
                 }
                 ForEach(rest) { row in
-                    ClientStrip(name: row.name, pill: StatusPill(row.status == .unavailable ? .warn : .neutral, row.word),
-                                text: row.summary + ".") {
+                    ClientStrip(
+                        name: row.name, pill: StatusPill(row.status == .unavailable ? .warn : .neutral, row.word),
+                        text: row.summary + "."
+                    ) {
                         OptimizerPath(row: row, on: false)
                         OptimizerActions(row: row) { state.change = $0 }
                     }
@@ -333,9 +345,11 @@ struct OptimizerView: View {
 
     private func cards(_ rows: [OptimizerClientRow], min: CGFloat) -> some View {
         ForEach(rows) { row in
-            OptimizerClientCard(row: row, folds: row.client.flatMap { folds($0.coreID) },
-                                review: { state.change = $0 }, events: { showEvents(row) })
-                .frame(minWidth: min, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            OptimizerClientCard(
+                row: row, folds: row.client.flatMap { folds($0.coreID) },
+                review: { state.change = $0 }, events: { showEvents(row) }
+            )
+            .frame(minWidth: min, maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }
 
@@ -364,20 +378,24 @@ struct OptimizerView: View {
                     }
                 }
             }
-            Text("Folds long command output into breadcrumbs the agent can expand. Each client's piece is owned by Kedvio, checked after it's written and removable on its own.")
-                .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
+            Text(
+                "Folds long command output into breadcrumbs the agent can expand. Each client's piece is owned by Kedvio, checked after it's written and removable on its own."
+            )
+            .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
+            .fixedSize(horizontal: false, vertical: true).padding(.top, 10)
             if let folds, folds.runs > 0 {
                 CardRule()
                 HStack(alignment: .top, spacing: KedvioTheme.Space.xxxl) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("~" + KedvioFormat.compact(folds.saved)).font(KedvioFont.metric).foregroundStyle(KedvioTheme.signal)
                         Text("Tokens kept out").font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
-                        Text("\(folds.runs.usFormatted()) \(folds.runs == 1 ? "fold" : "folds") · "
-                             + (folds.failedOpen == 0 ? "none fell back" : "\(folds.failedOpen.usFormatted()) fell back"))
-                            .font(KedvioFont.footnote)
-                            .foregroundStyle(folds.failedOpen == 0 ? KedvioTheme.inkTertiary : KedvioTheme.warning)
-                            .padding(.top, 2)
+                        Text(
+                            "\(folds.runs.usFormatted()) \(folds.runs == 1 ? "fold" : "folds") · "
+                                + (folds.failedOpen == 0 ? "none fell back" : "\(folds.failedOpen.usFormatted()) fell back")
+                        )
+                        .font(KedvioFont.footnote)
+                        .foregroundStyle(folds.failedOpen == 0 ? KedvioTheme.inkTertiary : KedvioTheme.warning)
+                        .padding(.top, 2)
                     }
                     .fixedSize()
                     VStack(spacing: 12) {
@@ -501,10 +519,13 @@ private struct OptimizerPath: View {
                 Text(step).font(mine ? KedvioFont.micro : KedvioFont.footnote).lineLimit(1)
                     .foregroundStyle(mine ? KedvioTheme.ink : KedvioTheme.inkSecondary)
                     .padding(.horizontal, 7).frame(height: 20)
-                    .background(mine ? KedvioTheme.control : .clear,
-                                in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous)
-                        .strokeBorder(ControlEdge(quiet: mine ? KedvioTheme.hairlineStrong : KedvioTheme.hairline)))
+                    .background(
+                        mine ? KedvioTheme.control : .clear,
+                        in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous)
+                            .strokeBorder(ControlEdge(quiet: mine ? KedvioTheme.hairlineStrong : KedvioTheme.hairline)))
             }
         }
         .opacity(on ? 1 : 0.7)
@@ -525,7 +546,10 @@ private struct OptimizerActions: View {
             if let first = changes.first {
                 Button(first.enabled ? "Turn on" : "Turn off") { review(first) }
                     .buttonStyle(.kedvioSecondarySmall)
-                    .help(row.status == .modified ? "Rewrite what Kedvio set up; review the plan first" : "Review the plan before anything is written")
+                    .help(
+                        row.status == .modified
+                            ? "Rewrite what Kedvio set up; review the plan first" : "Review the plan before anything is written"
+                    )
                     .accessibilityLabel("\(first.enabled ? "Turn on" : "Turn off") the optimizer for \(row.name)")
             }
             if changes.count > 1 {

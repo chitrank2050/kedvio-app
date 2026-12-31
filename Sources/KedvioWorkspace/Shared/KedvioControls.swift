@@ -36,9 +36,9 @@ struct LabeledField: View {
     }
 }
 
-/// Secondary, ghost and danger buttons in the compact Instrument sizes.
+/// Secondary and ghost buttons in the compact Instrument sizes.
 struct KedvioSecondaryButtonStyle: ButtonStyle {
-    enum Variant { case secondary, ghost, danger }
+    enum Variant { case secondary, ghost }
     var small = false
     var variant: Variant = .secondary
     var fullWidth = false
@@ -60,14 +60,18 @@ struct KedvioSecondaryButtonStyle: ButtonStyle {
                 .lineLimit(1)
                 .fixedSize()
                 .font(small ? KedvioFont.buttonSmall : KedvioFont.button)
-                .foregroundStyle(variant == .danger ? KedvioTheme.danger : variant == .ghost ? KedvioTheme.inkSecondary : KedvioTheme.ink)
+                .foregroundStyle(variant == .ghost ? KedvioTheme.inkSecondary : KedvioTheme.ink)
                 .padding(.horizontal, small ? 8 : 12)
                 .frame(minWidth: variant == .ghost ? nil : minWidth)
                 .frame(maxWidth: fullWidth ? .infinity : nil)
                 .frame(height: small ? KedvioTheme.Metric.controlSmall : KedvioTheme.Metric.control)
                 .background(variant == .ghost ? Color.clear : KedvioTheme.control, in: shape)
                 .background {
-                    if configuration.isPressed { shape.fill(KedvioTheme.segment.opacity(0.7)) } else if pointer.inside && enabled { shape.fill(KedvioTheme.hover) }
+                    if configuration.isPressed {
+                        shape.fill(KedvioTheme.segment.opacity(0.7))
+                    } else if pointer.inside && enabled {
+                        shape.fill(KedvioTheme.hover)
+                    }
                 }
                 .overlay { if variant != .ghost { shape.strokeBorder(ControlEdge()) } }
                 .opacity(enabled ? 1 : 0.4)
@@ -82,8 +86,6 @@ extension ButtonStyle where Self == KedvioSecondaryButtonStyle {
     static var kedvioSecondarySmall: KedvioSecondaryButtonStyle { KedvioSecondaryButtonStyle(small: true) }
     static var kedvioGhost: KedvioSecondaryButtonStyle { KedvioSecondaryButtonStyle(variant: .ghost) }
     static var kedvioGhostSmall: KedvioSecondaryButtonStyle { KedvioSecondaryButtonStyle(small: true, variant: .ghost) }
-    static var kedvioSecondaryFull: KedvioSecondaryButtonStyle { KedvioSecondaryButtonStyle(fullWidth: true) }
-    static var kedvioDangerOutline: KedvioSecondaryButtonStyle { KedvioSecondaryButtonStyle(variant: .danger) }
 }
 
 /// Hover state without the SwiftUI macro plugin, which Command Line Tools builds lack.
@@ -102,7 +104,10 @@ struct CodeTag: View {
             .padding(.horizontal, 6)
             .frame(height: 18)
             .background(KedvioTheme.surfaceSunken, in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.tag, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: KedvioTheme.Radius.tag, style: .continuous).strokeBorder(ControlEdge(quiet: KedvioTheme.hairline)) }
+            .overlay {
+                RoundedRectangle(cornerRadius: KedvioTheme.Radius.tag, style: .continuous).strokeBorder(
+                    ControlEdge(quiet: KedvioTheme.hairline))
+            }
             .fixedSize()
     }
 }
@@ -110,14 +115,12 @@ struct CodeTag: View {
 /// The destructive commit of a sheet: danger label on a soft danger fill. Never the default action
 /// on its own; it confirms a plan the person has read.
 struct KedvioDangerButtonStyle: ButtonStyle {
-    var fullWidth = false
     func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        DangerLabel(configuration: configuration, fullWidth: fullWidth)
+        DangerLabel(configuration: configuration)
     }
 
     private struct DangerLabel: View {
         let configuration: ButtonStyle.Configuration
-        let fullWidth: Bool
         @Environment(\.isEnabled) private var enabled
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: KedvioTheme.Radius.control, style: .continuous)
@@ -126,7 +129,6 @@ struct KedvioDangerButtonStyle: ButtonStyle {
                 .font(KedvioFont.buttonStrong)
                 .foregroundStyle(KedvioTheme.danger)
                 .padding(.horizontal, 12)
-                .frame(maxWidth: fullWidth ? .infinity : nil)
                 .frame(minHeight: KedvioTheme.Metric.control)
                 .background(KedvioTheme.dangerSoft, in: shape)
                 .background { if configuration.isPressed { shape.fill(KedvioTheme.dangerSoft) } }
@@ -139,7 +141,6 @@ struct KedvioDangerButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == KedvioDangerButtonStyle {
     static var kedvioDanger: KedvioDangerButtonStyle { KedvioDangerButtonStyle() }
-    static var kedvioDangerFull: KedvioDangerButtonStyle { KedvioDangerButtonStyle(fullWidth: true) }
 }
 
 /// A small raised key that teaches a keyboard route.
@@ -154,7 +155,10 @@ struct Keycap: View {
             .padding(.horizontal, 4)
             .frame(minWidth: 18, minHeight: 18)
             .background(KedvioTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.tag, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: KedvioTheme.Radius.tag, style: .continuous).strokeBorder(ControlEdge(quiet: KedvioTheme.hairline)) }
+            .overlay {
+                RoundedRectangle(cornerRadius: KedvioTheme.Radius.tag, style: .continuous).strokeBorder(
+                    ControlEdge(quiet: KedvioTheme.hairline))
+            }
             .modifier(KedvioTheme.Shadow.Key())
             .accessibilityHidden(true)
     }
@@ -183,8 +187,10 @@ struct SegmentedChoice<Value: Hashable>: View {
     /// SF Symbols shown in place of the labels, one per option; the labels stay as their names.
     var symbols: [String]? = nil
 
-    init(options: [(label: String, value: Value)], selection: Binding<Value>,
-         equalWidths: Bool = false, compactFallback: Bool = false, symbols: [String]? = nil) {
+    init(
+        options: [(label: String, value: Value)], selection: Binding<Value>,
+        equalWidths: Bool = false, compactFallback: Bool = false, symbols: [String]? = nil
+    ) {
         self.options = options
         self._selection = selection
         self.equalWidths = equalWidths
@@ -237,25 +243,27 @@ private struct SegmentTrack<Value: Hashable>: View {
             let selected = option.value == selection
             // The thumb animates on its own; the choice itself changes at once, so the content it
             // switches never cross-fades two views on top of each other.
-            Button { selection = option.value } label: {
+            Button {
+                selection = option.value
+            } label: {
                 Group {
                     if let symbol = symbols?[index] { Image(systemName: symbol) } else { Text(option.label) }
                 }
-                    .font(KedvioFont.segmentLabel)
-                    .foregroundStyle(selected ? KedvioTheme.ink : KedvioTheme.controlLabel)
-                    .lineLimit(1)
-                    .padding(.horizontal, symbols == nil ? SegmentMetric.labelInset : 8)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: SegmentMetric.height)
-                    .background {
-                        if selected {
-                            RoundedRectangle(cornerRadius: KedvioTheme.Radius.chip, style: .continuous)
-                                .fill(KedvioTheme.segment)
-                                .modifier(KedvioTheme.Shadow.Raised())
-                                .matchedGeometryEffect(id: "segment", in: segment)
-                        }
+                .font(KedvioFont.segmentLabel)
+                .foregroundStyle(selected ? KedvioTheme.ink : KedvioTheme.controlLabel)
+                .lineLimit(1)
+                .padding(.horizontal, symbols == nil ? SegmentMetric.labelInset : 8)
+                .frame(maxWidth: .infinity)
+                .frame(height: SegmentMetric.height)
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: KedvioTheme.Radius.chip, style: .continuous)
+                            .fill(KedvioTheme.segment)
+                            .modifier(KedvioTheme.Shadow.Raised())
+                            .matchedGeometryEffect(id: "segment", in: segment)
                     }
-                    .contentShape(Rectangle())
+                }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(symbols == nil ? "" : option.label)
@@ -322,8 +330,9 @@ private struct EqualWidthRow: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let width = widest(subviews)
         for (index, subview) in subviews.enumerated() {
-            subview.place(at: CGPoint(x: bounds.minX + CGFloat(index) * (width + spacing), y: bounds.minY),
-                          anchor: .topLeading, proposal: ProposedViewSize(width: width, height: bounds.height))
+            subview.place(
+                at: CGPoint(x: bounds.minX + CGFloat(index) * (width + spacing), y: bounds.minY),
+                anchor: .topLeading, proposal: ProposedViewSize(width: width, height: bounds.height))
         }
     }
 }
@@ -343,7 +352,10 @@ struct TagChip: View {
             .padding(.horizontal, 6)
             .frame(height: 17)
             .background(KedvioTheme.surfaceSunken, in: RoundedRectangle(cornerRadius: KedvioTheme.Radius.tag, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: KedvioTheme.Radius.tag, style: .continuous).strokeBorder(ControlEdge(quiet: KedvioTheme.hairline)) }
+            .overlay {
+                RoundedRectangle(cornerRadius: KedvioTheme.Radius.tag, style: .continuous).strokeBorder(
+                    ControlEdge(quiet: KedvioTheme.hairline))
+            }
     }
 }
 
@@ -366,7 +378,8 @@ struct KedvioPrimaryButtonStyle: ButtonStyle {
         @Environment(\.rowActionWidth) private var minWidth
 
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: size == .small && minWidth != nil ? KedvioTheme.Radius.chip : KedvioTheme.Radius.control, style: .continuous)
+            let shape = RoundedRectangle(
+                cornerRadius: size == .small && minWidth != nil ? KedvioTheme.Radius.chip : KedvioTheme.Radius.control, style: .continuous)
             let disabledInk = mutedAccentWhenDisabled ? KedvioTheme.accent : KedvioTheme.inkTertiary
             let disabledFill = mutedAccentWhenDisabled ? KedvioTheme.accentSoft : KedvioTheme.selected
             configuration.label
@@ -379,9 +392,15 @@ struct KedvioPrimaryButtonStyle: ButtonStyle {
                 .padding(.horizontal, size == .small ? 8 : 12)
                 .frame(minWidth: minWidth)
                 .frame(maxWidth: fullWidth ? .infinity : nil)
-                .frame(height: size == .small ? KedvioTheme.Metric.controlSmall : size == .large ? KedvioTheme.Metric.controlLarge : KedvioTheme.Metric.control)
-                .background(enabled ? (neutral ? KedvioTheme.action : KedvioTheme.accent).opacity(configuration.isPressed ? 0.85 : 1) : disabledFill,
-                            in: shape)
+                .frame(
+                    height: size == .small
+                        ? KedvioTheme.Metric.controlSmall : size == .large ? KedvioTheme.Metric.controlLarge : KedvioTheme.Metric.control
+                )
+                .background(
+                    enabled
+                        ? (neutral ? KedvioTheme.action : KedvioTheme.accent).opacity(configuration.isPressed ? 0.85 : 1) : disabledFill,
+                    in: shape
+                )
                 .contentShape(shape)
         }
     }

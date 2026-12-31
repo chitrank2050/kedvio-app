@@ -9,7 +9,9 @@ final class EventHistoryFilter: ObservableObject {
         case all, folds, commands, hooks, toolCalls
     }
     enum Order: String, CaseIterable {
-        case newest = "Newest first", input = "Largest input", output = "Largest output"
+        case newest = "Newest first"
+        case input = "Largest input"
+        case output = "Largest output"
     }
     @Published var query = ""
     @Published var order = Order.newest
@@ -60,8 +62,10 @@ final class EventHistoryFilter: ObservableObject {
     func matching(_ events: [RecordedEvent], kind: Kind, showingZero: Bool = false) -> [RecordedEvent] {
         let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let results = events.filter { row in
-            includes(row, kind: kind) && (showingZero || !hidesAsZero(row, kind: kind)) && (search.isEmpty || [row.toolName, row.displayName, row.clientName, row.source, row.localTime, row.categoryLabel ?? ""]
-                .contains { $0.localizedCaseInsensitiveContains(search) })
+            includes(row, kind: kind) && (showingZero || !hidesAsZero(row, kind: kind))
+                && (search.isEmpty
+                    || [row.toolName, row.displayName, row.clientName, row.source, row.localTime, row.categoryLabel ?? ""]
+                        .contains { $0.localizedCaseInsensitiveContains(search) })
         }
         guard order != .newest else { return results }
         return results.sorted { a, b in
@@ -100,7 +104,10 @@ extension RecordedEvent {
     /// Comparable size for sorting: bytes, or about four bytes per RTK token.
     var inputSize: Int { isRTKCommand ? (measuredInputTokens ?? 0) * 4 : inputBytes }
     var outputSize: Int { isRTKCommand ? (measuredOutputTokens ?? 0) * 4 : outputBytes }
-    var localTime: String { timestamp.formatted(.dateTime.month(.abbreviated).day(.twoDigits).hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits).second(.twoDigits)) }
+    var localTime: String {
+        timestamp.formatted(
+            .dateTime.month(.abbreviated).day(.twoDigits).hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits).second(.twoDigits))
+    }
     var input: String { inputBytes.formatted(.byteCount(style: .decimal)) }
     var output: String { outputBytes.formatted(.byteCount(style: .decimal)) }
     /// An RTK hook run: a shell command rewritten to go through RTK. Its sizes are the command's.
@@ -132,6 +139,8 @@ struct EventHistoryView: View {
     let wide: Bool
     /// Width of the whole page, for the table's column choice.
     var width: CGFloat = 0
+    /// Whether savings are being recorded, so an empty page doesn't ask for it again.
+    var recordingOn = false
     /// Whether this core lists RTK's own commands (0.4.5 and later).
     var hasRTKHistory = true
     /// RTK's commands are missing because reading them failed, not because the core is old.
@@ -150,8 +159,10 @@ struct EventHistoryView: View {
                 let hidden = filter.hiddenAsZero(events)
                 let recorded = events.filter { !$0.isRTKCommand && !$0.isToolCall }.count
                 if !rows.isEmpty || recorded != total {
-                    let count = Text(resultCount(showing: rows.count, available: events.filter(inKind).count,
-                                                 hidden: hidden, recorded: recorded))
+                    let count = Text(
+                        resultCount(
+                            showing: rows.count, available: events.filter(inKind).count,
+                            hidden: hidden, recorded: recorded))
                     // The hint goes first when both don't fit on one line.
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 8) {
@@ -165,24 +176,34 @@ struct EventHistoryView: View {
                 }
                 if rows.isEmpty {
                     ContentUnavailableView {
-                        Label(events.isEmpty ? (total == 0 ? "No recorded events" : "No event details available")
-                              : hidden > 0 ? "Nothing saved here" : "No matching events", systemImage: "clock")
+                        Label(
+                            events.isEmpty
+                                ? (total == 0 ? "No recorded events" : "No event details available")
+                                : hidden > 0 ? "Nothing saved here" : "No matching events", systemImage: "clock")
                     } description: {
                         if events.isEmpty && total == 0 {
-                            Text("Turn on output recording in Settings to see each fold and command.")
+                            Text(
+                                recordingOn
+                                    ? "Each fold and command appears here after a new session runs one."
+                                    : "Turn on recording in Settings to see each fold and command.")
                         } else if hidden > 0 {
-                            Text("\(hidden.usFormatted()) \(hidden == 1 ? "event" : "events") saved no tokens and \(hidden == 1 ? "is" : "are") hidden.")
+                            Text(
+                                "\(hidden.usFormatted()) \(hidden == 1 ? "event" : "events") saved no tokens and \(hidden == 1 ? "is" : "are") hidden."
+                            )
                         }
                     } actions: {
                         if hidden > 0 { Button("Show events that saved nothing") { filter.hideZero = false } }
                         if filter.isFiltered { Button("Clear filters") { filter.clear() } }
-                        if events.isEmpty && total == 0, let openRecording { Button("Recording settings", action: openRecording) }
+                        if events.isEmpty && total == 0, !recordingOn, let openRecording {
+                            Button("Recording settings", action: openRecording)
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .modifier(ActivityCard())
                 } else {
-                    EventHistoryTable(rows: rows, wide: min(width - gutter * 2, KedvioTheme.Metric.contentMax) >= EventHistoryTable.fullWidth,
-                                      grouped: filter.order == .newest, kind: filter.kind)
+                    EventHistoryTable(
+                        rows: rows, wide: min(width - gutter * 2, KedvioTheme.Metric.contentMax) >= EventHistoryTable.fullWidth,
+                        grouped: filter.order == .newest, kind: filter.kind)
                 }
             } else {
                 ContentUnavailableView("Local event details unavailable", systemImage: "clock")
@@ -191,17 +212,18 @@ struct EventHistoryView: View {
         .padding(.bottom, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // The shared content column, so this page lines up with its context line.
-        .pageColumn(top: false) // the page's first row above already clears the focus rings
+        .pageColumn(top: false)  // the page's first row above already clears the focus rings
         .onAppear { searchFocused = true }
     }
 
     private func resultCount(showing: Int, available: Int, hidden: Int, recorded: Int) -> String {
-        let noun = switch filter.kind {
-        case .all: showing == 1 && available == 1 ? "fold or command" : "folds and commands"
-        case .hooks: available == 1 ? "rewrite" : "rewrites"
-        case .toolCalls: available == 1 ? "tool call" : "tool calls"
-        default: available == 1 ? "event" : "events"
-        }
+        let noun =
+            switch filter.kind {
+            case .all: showing == 1 && available == 1 ? "fold or command" : "folds and commands"
+            case .hooks: available == 1 ? "rewrite" : "rewrites"
+            case .toolCalls: available == 1 ? "tool call" : "tool calls"
+            default: available == 1 ? "event" : "events"
+            }
         let count = showing == available ? showing.usFormatted() : "\(showing.usFormatted()) of \(available.usFormatted())"
         var parts = ["Showing \(count) \(noun)"]
         if hidden > 0 { parts.append("\(hidden.usFormatted()) that saved nothing hidden") }
@@ -266,30 +288,45 @@ struct EventHistoryView: View {
         let clients = Set(rows.filter { $0.client != nil }.map(\.clientName)).count
         var commandDetail = rtkUnread ? "Couldn't be read" : "Listed by Kedvio CLI 0.4.5 and later"
         if hasRTKHistory {
-            commandDetail = commands.isEmpty ? "None in this range"
-                : (["~\(KedvioFormat.compact(commandSaved)) saved"] + (commandIn > 0 ? [percent(1 - Double(commandOut) / Double(commandIn))] : []))
+            commandDetail =
+                commands.isEmpty
+                ? "None in this range"
+                : (["~\(KedvioFormat.compact(commandSaved)) saved"]
+                    + (commandIn > 0 ? [percent(1 - Double(commandOut) / Double(commandIn))] : []))
                     .joined(separator: " · ")
         }
         var tabs: [SummaryTab<EventHistoryFilter.Kind>] = [
-            SummaryTab(value: .all, label: "Folds and commands", figure: KedvioFormat.compact(rows.count), unit: rows.count == 1 ? "event" : "events",
-                       detail: "~\(KedvioFormat.compact(saved)) tokens saved · \(clients) \(clients == 1 ? "client" : "clients")"),
-            SummaryTab(value: .folds, label: "Folded outputs", figure: KedvioFormat.compact(folds.count), unit: folds.count == 1 ? "fold" : "folds",
-                       detail: input > 0 ? "~\(KedvioFormat.compact(foldSaved)) saved · \(percent(1 - Double(output) / Double(input)))" : "Nothing folded"),
-            SummaryTab(value: .commands, label: "RTK commands", figure: KedvioFormat.compact(commands.count), unit: commands.count == 1 ? "command" : "commands",
-                       detail: commandDetail),
-            SummaryTab(value: .hooks, label: "Rewrites", figure: KedvioFormat.compact(hooks.count), unit: hooks.count == 1 ? "rewrite" : "rewrites",
-                       detail: categories.isEmpty ? "Hook routing commands to RTK" : categories),
+            SummaryTab(
+                value: .all, label: "Folds and commands", figure: KedvioFormat.compact(rows.count),
+                unit: rows.count == 1 ? "event" : "events",
+                detail: "~\(KedvioFormat.compact(saved)) tokens saved · \(clients) \(clients == 1 ? "client" : "clients")"),
+            SummaryTab(
+                value: .folds, label: "Folded outputs", figure: KedvioFormat.compact(folds.count),
+                unit: folds.count == 1 ? "fold" : "folds",
+                detail: input > 0
+                    ? "~\(KedvioFormat.compact(foldSaved)) saved · \(percent(1 - Double(output) / Double(input)))" : "Nothing folded"),
+            SummaryTab(
+                value: .commands, label: "RTK commands", figure: KedvioFormat.compact(commands.count),
+                unit: commands.count == 1 ? "command" : "commands",
+                detail: commandDetail),
+            SummaryTab(
+                value: .hooks, label: "Rewrites", figure: KedvioFormat.compact(hooks.count),
+                unit: hooks.count == 1 ? "rewrite" : "rewrites",
+                detail: categories.isEmpty ? "Hook routing commands to RTK" : categories),
         ]
         // Only once a client hook has recorded a call: `kedvio metrics tool-calls enable`.
         if events.contains(where: \.isToolCall) {
             let calls = filter.matching(events, kind: .toolCalls)
             let added = calls.reduce(0) { $0 + $1.inputBytes } / 4
             let failed = calls.filter { $0.toolFailed == true }.count
-            tabs.append(SummaryTab(value: .toolCalls, label: "Tool calls", figure: KedvioFormat.compact(calls.count),
-                                   unit: calls.count == 1 ? "call" : "calls",
-                                   detail: calls.isEmpty ? "None in this range"
-                                       : (["~\(KedvioFormat.compact(added)) tokens added"] + (failed > 0 ? ["\(failed.usFormatted()) failed"] : []))
-                                           .joined(separator: " · ")))
+            tabs.append(
+                SummaryTab(
+                    value: .toolCalls, label: "Tool calls", figure: KedvioFormat.compact(calls.count),
+                    unit: calls.count == 1 ? "call" : "calls",
+                    detail: calls.isEmpty
+                        ? "None in this range"
+                        : (["~\(KedvioFormat.compact(added)) tokens added"] + (failed > 0 ? ["\(failed.usFormatted()) failed"] : []))
+                            .joined(separator: " · ")))
         }
         return tabs
     }
@@ -300,8 +337,12 @@ struct EventHistoryView: View {
             TextField("Search tool, client or time", text: $filter.query)
                 .textFieldStyle(.plain).focused($searchFocused)
             if !filter.query.isEmpty {
-                Button { filter.query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain).foregroundStyle(KedvioTheme.inkTertiary).accessibilityLabel("Clear search")
+                Button {
+                    filter.query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                }
+                .buttonStyle(.plain).foregroundStyle(KedvioTheme.inkTertiary).accessibilityLabel("Clear search")
             }
         }
         .padding(.horizontal, 10)
@@ -317,7 +358,9 @@ struct EventHistoryView: View {
     private var zeroToggle: some View {
         let applies = filter.kind != .hooks && filter.kind != .toolCalls
         let on = filter.hideZero && applies
-        return Button { filter.hideZero.toggle() } label: {
+        return Button {
+            filter.hideZero.toggle()
+        } label: {
             HStack(spacing: 5) {
                 Image(systemName: on ? "eye.slash" : "eye").font(KedvioFont.glyphSmall)
                 Text("Hide zero savings").lineLimit(1)
@@ -332,11 +375,13 @@ struct EventHistoryView: View {
         .buttonStyle(.plain)
         .disabled(!applies)
         .opacity(applies ? 1 : 0.5)
-        .help(applies
-              ? (filter.hideZero
-                 ? "On: folds and RTK commands that saved no tokens are hidden, such as cached reads, empty output or commands RTK passed through unchanged. Failed-open folds stay listed. Click to show them. Kedvio remembers your choice."
-                 : "Off: every fold and RTK command is listed, including ones that saved nothing. Click to hide those. Kedvio remembers your choice.")
-              : "Rewrites and tool calls never save tokens, so this filter doesn't apply on this tab.")
+        .help(
+            applies
+                ? (filter.hideZero
+                    ? "On: folds and RTK commands that saved no tokens are hidden, such as cached reads, empty output or commands RTK passed through unchanged. Failed-open folds stay listed. Click to show them. Kedvio remembers your choice."
+                    : "Off: every fold and RTK command is listed, including ones that saved nothing. Click to hide those. Kedvio remembers your choice.")
+                : "Rewrites and tool calls never save tokens, so this filter doesn't apply on this tab."
+        )
         .accessibilityLabel("Hide zero savings")
         .accessibilityValue(filter.hideZero ? "On" : "Off")
         .accessibilityAddTraits(filter.hideZero ? .isSelected : [])
@@ -347,8 +392,10 @@ struct EventHistoryView: View {
     }
 
     @ViewBuilder private func chipItems(_ events: [RecordedEvent]) -> some View {
-        FilterMenu(title: filter.day.map { $0.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) } ?? "All days",
-                   active: filter.day != nil) {
+        FilterMenu(
+            title: filter.day.map { $0.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) } ?? "All days",
+            active: filter.day != nil
+        ) {
             Button("All days") { filter.day = nil }
             Divider()
             ForEach(days.reversed()) { day in

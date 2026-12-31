@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import KedvioWorkspace
 
 @Suite struct ErrorText {
@@ -40,7 +41,8 @@ import Testing
 
     /// clap prints usage and a --help hint after the error; the error line wins.
     @Test func prefersTheErrorOverTheHint() {
-        let script = "printf \"error: unexpected argument '--y' found\\n\\nUsage: kedvio\\n\\nFor more information, try '--help'.\\n\" >&2; exit 2"
+        let script =
+            "printf \"error: unexpected argument '--y' found\\n\\nUsage: kedvio\\n\\nFor more information, try '--help'.\\n\" >&2; exit 2"
         #expect(failure(script)?.reason == "Unexpected argument '--y' found.")
     }
 

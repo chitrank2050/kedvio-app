@@ -195,9 +195,11 @@ struct ChangeReview: View {
     }
 
     var body: some View {
-        SheetScaffold(title: change.title, subtitle: change.subject, size: size, window: scaffoldWindow,
-                      reviewViewport: true, reviewStep: step,
-                      stepTitles: editLimits == nil ? ["Review", "Confirm", "Result"] : PruneSheetSteps.titles) {
+        SheetScaffold(
+            title: change.title, subtitle: change.subject, size: size, window: scaffoldWindow,
+            reviewViewport: true, reviewStep: step,
+            stepTitles: editLimits == nil ? ["Review", "Confirm", "Result"] : PruneSheetSteps.titles
+        ) {
             content
         } footer: {
             footer
@@ -214,16 +216,21 @@ struct ChangeReview: View {
 
     @ViewBuilder private var content: some View {
         if sample, case .tool(let request) = change {
-            let name = request.entry.tool.name, scope = request.scope
-            let text = switch request.action {
-            case .install: "Add the \(name) registration to \(scope)."
-            case .remove: "Remove the \(name) registration from \(scope)."
-            case .repair: "Rewrite the \(name) registration in \(scope)."
-            case .update: "Update \(name) to the catalogue version for \(scope)."
-            case .rollback: "Restore the previous \(name) version for \(scope)."
-            }
-            let groups = ChangePreview.groups([.init(change: text, path: nil,
-                                                     network: request.action == .install || request.action == .update)])
+            let name = request.entry.tool.name
+            let scope = request.scope
+            let text =
+                switch request.action {
+                case .install: "Add the \(name) registration to \(scope)."
+                case .remove: "Remove the \(name) registration from \(scope)."
+                case .repair: "Rewrite the \(name) registration in \(scope)."
+                case .update: "Update \(name) to the catalogue version for \(scope)."
+                case .rollback: "Restore the previous \(name) version for \(scope)."
+                }
+            let groups = ChangePreview.groups([
+                .init(
+                    change: text, path: nil,
+                    network: request.action == .install || request.action == .update)
+            ])
             summaryLine(groups, expiresAt: nil)
             EffectList(groups: groups)
             Text("Sample preview. Nothing is planned or changed.")
@@ -248,15 +255,17 @@ struct ChangeReview: View {
                     planned(groups)
                 }
             case .expired(let message):
-                Notice(symbol: "exclamationmark.triangle", tint: KedvioTheme.warning, title: message,
-                       detail: "Nothing was changed.")
+                Notice(
+                    symbol: "exclamationmark.triangle", tint: KedvioTheme.warning, title: message,
+                    detail: "Nothing was changed.")
             case .applying:
                 applyingLine
                 if let preview = state.preview { planned(ChangePreview.groups(preview.effects)) }
             case .unconfirmed:
-                Notice(symbol: "exclamationmark.triangle", tint: KedvioTheme.warning,
-                       title: "Kedvio couldn't confirm the result",
-                       detail: "Check the operation record again, or the refreshed configuration before retrying.")
+                Notice(
+                    symbol: "exclamationmark.triangle", tint: KedvioTheme.warning,
+                    title: "Kedvio couldn't confirm the result",
+                    detail: "Check the operation record again, or the refreshed configuration before retrying.")
                 if let detail = state.detail { InlineError(detail) }
             case .result:
                 if let result = state.result { ReviewOutcome(result: result) }
@@ -553,10 +562,12 @@ struct ReviewOutcome: View {
     }
 
     var body: some View {
-        Notice(symbol: symbol.name, tint: symbol.tint, title: Self.title(for: result.status),
-               detail: result.message ?? (result.committed.isEmpty
+        Notice(
+            symbol: symbol.name, tint: symbol.tint, title: Self.title(for: result.status),
+            detail: result.message
+                ?? (result.committed.isEmpty
                     ? "Nothing needed to change."
-                    : "Backups were written first and every write was verified."))
+                    : "Every step was checked after it was written."))
         if !result.committed.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(result.committed.indices, id: \.self) { index in
