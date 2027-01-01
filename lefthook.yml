@@ -24,7 +24,7 @@ pre-commit:
     lint-shell:
       priority: 2
       glob: '**/*.sh'
-      run: shellcheck {staged_files}
+      run: shellcheck -x {staged_files}
 
     lint-markdown:
       priority: 2
