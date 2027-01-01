@@ -359,10 +359,10 @@ struct ActivityPeriod: View {
     let showEvents: (EventHistoryFilter) -> Void
 
     private var reviewEntries: [Entry] {
-        workspace.catalogue.flatMap { tool in
+        let entries: [Entry] = workspace.catalogue.flatMap { tool in
             Client.allCases.map { Entry(tool: tool, client: $0) }
         }
-        .filter { $0.state == .drifted || $0.state == .unknown }
+        return entries.filter { $0.state == .drifted || $0.state == .unknown }
     }
 
     private func showTool(_ tool: String) {

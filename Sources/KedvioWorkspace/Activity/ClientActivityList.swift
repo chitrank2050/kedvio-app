@@ -110,11 +110,11 @@ private struct ClientCard: View {
     }
 
     private var topTools: [(name: String, saved: Int)] {
-        Dictionary(grouping: records + commands, by: \.displayName)
-            .map { ($0.key, $0.value.compactMap(\.savedTokens).reduce(0, +)) }
-            .filter { $0.1 > 0 }
-            .sorted { $0.1 > $1.1 }
-            .map { (name: $0.0, saved: $0.1) }
+        let grouped: [String: [RecordedEvent]] = Dictionary(grouping: records + commands, by: \.displayName)
+        let totals: [(name: String, saved: Int)] = grouped.map { name, rows in
+            (name: name, saved: rows.compactMap(\.savedTokens).reduce(0, +))
+        }
+        return totals.filter { $0.saved > 0 }.sorted { $0.saved > $1.saved }
     }
 
     /// How much smaller measured output got, 0…1; nil when nothing was measured.

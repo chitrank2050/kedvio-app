@@ -74,7 +74,7 @@ import Testing
     @Test func cancellingDuringLaunchStopsTheProcess() async throws {
         for attempt in 0..<60 {
             let runner = ProcessRunner(executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"], timeout: 60, limit: 1024)
-            let run = Task.detached { try runner.run() }
+            let run = Task.detached { try await runner.runOnItsOwnThread() }
             try await Task.sleep(for: .microseconds(attempt * 40))
             let start = ContinuousClock.now
             runner.cancel()

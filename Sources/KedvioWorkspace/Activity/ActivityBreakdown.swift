@@ -475,17 +475,17 @@ enum CompressionBreakdown {
 
     /// RTK's commands in the range grouped by label, most saved first; the top five and how many more.
     static func topCommands(_ commands: [RecordedEvent], range: [Date], limit: Int = 5) -> (rows: [Line], more: Int) {
-        let grouped = Dictionary(grouping: commands.filter { inRange($0.timestamp, range) }, by: \.displayName)
-            .map { name, rows in
-                Line(
-                    name: name, kind: .command, runs: rows.count,
-                    before: rows.compactMap(\.countedInputTokens).reduce(0, +),
-                    after: rows.compactMap(\.countedOutputTokens).reduce(0, +),
-                    saved: rows.compactMap(\.savedTokens).reduce(0, +))
-            }
-            .sorted { ($0.saved ?? 0, $1.name) > ($1.saved ?? 0, $0.name) }
-        let shown = Array(grouped.prefix(limit))
-        return (shown, grouped.count - shown.count)
+        let inside = commands.filter { inRange($0.timestamp, range) }
+        let grouped: [String: [RecordedEvent]] = Dictionary(grouping: inside, by: \.displayName)
+        let lines: [Line] = grouped.map { name, rows in
+            let before: Int = rows.compactMap(\.countedInputTokens).reduce(0, +)
+            let after: Int = rows.compactMap(\.countedOutputTokens).reduce(0, +)
+            let saved: Int = rows.compactMap(\.savedTokens).reduce(0, +)
+            return Line(name: name, kind: .command, runs: rows.count, before: before, after: after, saved: saved)
+        }
+        let ranked = lines.sorted { ($0.saved ?? 0, $1.name) > ($1.saved ?? 0, $0.name) }
+        let shown = Array(ranked.prefix(limit))
+        return (shown, ranked.count - shown.count)
     }
 
     /// Hook runs in the range: commands rewritten to go through RTK.
