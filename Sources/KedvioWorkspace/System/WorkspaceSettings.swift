@@ -425,7 +425,8 @@ struct WorkspaceSettings: View {
                 "Open at login", detail: "Starts Kedvio in the menu bar when you log in.",
                 issue: state.loginIssue
             ) {
-                SettingsSwitch("Open at login", isOn: Binding(get: { state.openAtLogin }, set: state.setOpenAtLogin))
+                // A closure, because passing the method itself crashes the Swift 6.3 compiler in Xcode 26.
+                SettingsSwitch("Open at login", isOn: Binding(get: { state.openAtLogin }, set: { state.setOpenAtLogin($0) }))
             }
             SettingsRow("Show in the menu bar", detail: "This week's savings and client status, one click away.") {
                 SettingsSwitch("Show in the menu bar", isOn: $showMenuBar)
