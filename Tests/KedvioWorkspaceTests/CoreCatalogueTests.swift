@@ -47,7 +47,7 @@ import Testing
     }
 
     @Test func timesOut() {
-        guard case .timedOut(1) = failure("sleep 5", timeout: .seconds(1)) else {
+        guard case .timedOut(1) = failure("sleep 30", timeout: .seconds(1)) else {
             Issue.record("expected a timeout")
             return
         }
