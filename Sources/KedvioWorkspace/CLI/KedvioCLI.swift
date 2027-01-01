@@ -74,7 +74,7 @@ enum KedvioCLI {
         let result: ProcessRunner.Result
         do {
             result = try await withTaskCancellationHandler {
-                try await Task.detached(priority: .userInitiated) { try runner.run() }.value
+                try await runner.runOnItsOwnThread()
             } onCancel: {
                 runner.cancel()
             }
@@ -237,8 +237,16 @@ final class ProcessRunner: @unchecked Sendable {
         let pid = process.processIdentifier
         lock.unlock()
         kill(pid, SIGTERM)
-        DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
+        Thread.detachNewThread {
+            Thread.sleep(forTimeInterval: 2)
             if process.isRunning { kill(pid, SIGKILL) }
+        }
+    }
+
+    /// Waits without blocking a shared thread, which could hold up everything else.
+    func runOnItsOwnThread() async throws -> Result {
+        try await withCheckedThrowingContinuation { done in
+            Thread.detachNewThread { done.resume(with: Swift.Result { try self.run() }) }
         }
     }
 
@@ -288,10 +296,11 @@ final class ProcessRunner: @unchecked Sendable {
             drained.leave()
         }
 
-        let deadline = DispatchWorkItem { [weak self] in self?.stop(.timeout) }
-        DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: deadline)
-        exited.wait()
-        deadline.cancel()
+        // This thread keeps the time itself: on the shared pool, a busy Mac can fire a deadline late.
+        if exited.wait(timeout: .now() + timeout) == .timedOut {
+            stop(.timeout)
+            exited.wait()
+        }
         // A process the CLI started (a tool's own daemon) can keep a pipe open; don't wait on it for long.
         _ = drained.wait(timeout: .now() + 2)
 
