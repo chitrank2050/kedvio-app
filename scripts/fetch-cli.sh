@@ -2,8 +2,8 @@
 # Downloads the published Kedvio CLI that goes inside a release, checks it, and prints its path.
 # For a new CLI, change both lines; the checksum is in the release's .sha256 file.
 set -eu
-version=0.5.9
-sha256=a5b49a83550ec28399186f29dda3ed8bef354b81dad519324cd86cf2f87ef96e
+version=0.5.10
+sha256=8d48f07af993304603d6b6cbdb1cfca771e2999faa98e2502ea0ca8d18bbdb19
 
 folder=${1:?Usage: sh scripts/fetch-cli.sh <folder>}
 name=kedvio-aarch64-apple-darwin.tar.gz
