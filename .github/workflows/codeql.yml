@@ -3,6 +3,8 @@ name: CodeQL
 on:
   push:
     branches: [main]
+    # It takes a Mac for about 20 minutes, so only when the code it reads changes.
+    paths: ['Sources/**', 'Package.*', '.github/workflows/codeql.yml']
   schedule:
     - cron: '30 2 * * 1'
 

@@ -1,6 +1,6 @@
 # Releasing
 
-A version tag on GitHub builds the app and publishes it. People get it from the install line, the DMG on the release page or the Update button in the app. All three use the same `Kedvio.dmg`.
+Merging a release pull request builds the app on GitHub and publishes it. People get it from the install line, the DMG on the release page or the Update button in the app. All three use the same `Kedvio.dmg`.
 
 ## Once: protect the repository
 
@@ -61,20 +61,16 @@ If GitHub refused the key, fix the cause and run both blocks again. The key is s
 
 ## For each version
 
-1. Add a `## 1.2.3` part to [CHANGELOG.md](../CHANGELOG.md), written for people who use the app. It becomes the release notes.
-2. If there is a new `kedvio` command, change its version and checksum in `scripts/fetch-cli.sh`.
-3. Merge that to `main`, and check that CI passes.
-4. Tag it:
-
-   ```sh
-   git switch main
-   git pull
-   git tag -a v1.2.3 -m "Kedvio 1.2.3"
-   git push origin v1.2.3
-   ```
-
-5. Approve the release when GitHub asks.
+1. Start a branch named for the version, such as `chore/release-v1.2.3`.
+2. Add a `## 1.2.3` part to [CHANGELOG.md](../CHANGELOG.md), written for people who use the app. It becomes the release notes.
+3. If there is a new `kedvio` command, change its version and checksum in `scripts/fetch-cli.sh`.
+4. Open a pull request and merge it when its checks pass. **Merging starts the release:** GitHub tags the merged commit and waits for its tests.
+5. Approve the release when GitHub asks. It then builds, signs and publishes.
 6. When it is published, press **Update** in the version before, if there is one. Then try the install line from the README.
+
+The job that builds and signs can't publish, and the job that publishes never sees the key and runs no code from the repository. Pushing a version tag by hand starts the same release.
+
+To check where a download was built, run `gh attestation verify Kedvio.dmg --repo chitrank2050/kedvio-app`. This works for versions after 0.1.0.
 
 ## Without GitHub's build
 
@@ -99,6 +95,6 @@ gh workflow enable release.yml --repo chitrank2050/kedvio-app
 
 **The build failed because of the code.** The tag can't be moved, so fix it and release the next version number.
 
-**The workflow stopped while publishing.** Delete the draft it left on the releases page, then run the workflow again.
+**A job failed for another reason.** Choose **Re-run failed jobs**. If publishing stopped halfway, first delete the draft it left on the releases page.
 
 **A release is bad.** Publish a fixed version with a higher number. The button never goes back to a lower one. Until it's ready, mark the version before as the latest release on GitHub, so nobody new gets the bad one.

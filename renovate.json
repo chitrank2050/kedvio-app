@@ -6,6 +6,7 @@
   "schedule": ["* 0-5 * * 1"],
   "dependencyDashboard": true,
   "automerge": false,
+  "minimumReleaseAge": "7 days",
   "packageRules": [
     {
       "matchManagers": ["github-actions"],

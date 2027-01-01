@@ -7,13 +7,44 @@ on:
 
 permissions: {}
 
+# A new push replaces a pull request's run. Runs on main always finish: a release waits for them.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  app:
-    name: Build and test
+  changes:
+    name: Look for code changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A Mac is slow to get, so changes to text alone don't ask for one to build on.
+      - name: Compare
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          predicate-quantifier: every
+          filters: |
+            code:
+              - '**'
+              - '!**/*.md'
+              - '!.github/ISSUE_TEMPLATE/**'
+              - '!LICENSE*'
+
+  test:
+    name: Test
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
@@ -27,6 +58,20 @@ jobs:
       - name: Test
         run: sh scripts/test.sh
 
+  build:
+    name: Build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Download the CLI
         run: |
           cli=$(sh scripts/fetch-cli.sh "$RUNNER_TEMP/cli")
@@ -37,6 +82,27 @@ jobs:
 
       - name: Build the app
         run: sh scripts/build-local.sh "$RUNNER_TEMP/app"
+
+  # The name that the rule for main and the release look for.
+  app:
+    name: Build and test
+    if: ${{ always() }}
+    needs: [changes, test, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every job that ran to pass
+        env:
+          RESULTS: ${{ needs.changes.result }} ${{ needs.test.result }} ${{ needs.build.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+        run: |
+          expected="success skipped skipped"
+          if [ "$CODE" = true ]; then expected="success success success"; fi
+          if [ "$RESULTS" != "$expected" ]; then
+            echo "::error::Changes, Test and Build finished with: $RESULTS"
+            exit 1
+          fi
 
   lint:
     name: Lint
