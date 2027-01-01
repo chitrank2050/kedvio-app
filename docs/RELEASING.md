@@ -2,6 +2,20 @@
 
 A version tag on GitHub builds the app and publishes it. People get it from the install line, the DMG on the release page or the Update button in the app. All three use the same `Kedvio.dmg`.
 
+## Once: protect the repository
+
+- **`main`:** changes only through a pull request, with its checks passed and its conversations resolved. An admin can skip this when merging a pull request, but can't push to `main`.
+- **Version tags:** nobody can move or delete a `v*` tag.
+- **Releases:** the files of a published release can't be changed. A version number can't be used again, even if the release or the repository is deleted.
+
+```sh
+gh api repos/chitrank2050/kedvio-app/rulesets --input .github/rulesets/main.json
+gh api repos/chitrank2050/kedvio-app/rulesets --input .github/rulesets/tags.json
+gh api --method PUT repos/chitrank2050/kedvio-app/immutable-releases
+```
+
+GitHub allows rules on a free account only when the repository is public. It doesn't read the files by itself: after changing one, change the rule in **Settings › Rules** too. If a job's name in the workflows changes, change it in `main.json` and in the rule as well, or no pull request can be merged.
+
 ## Once: make the update key
 
 The app installs only updates signed with this key. It has two halves: the private half signs, and the public half is inside every copy of the app.
@@ -22,10 +36,10 @@ update_key=${KEDVIO_UPDATE_KEY:-the-public-key}
 
 On GitHub, protect the key before you add it:
 
+- Protect the repository as above.
 - **Settings › Environments:** create `release`, limit it to tags that match `v*`, and add yourself as a required reviewer. Every release then waits for your approval. Leave **Prevent self-review** off, or nobody can approve it.
-- **Settings › Rules:** add an active tag ruleset for `v*` that restricts creating, updating and deleting. Add the repository admin role to its bypass list, or you can't push the tags yourself.
 
-Anyone who can publish a release can also swap the file the install line downloads. Keep two-factor sign-in on, and think twice before giving someone write access.
+Anyone who can publish a release decides what the install line downloads next. Keep two-factor sign-in on, and think twice before giving someone write access.
 
 Then copy the private half to a password manager and to GitHub, without leaving it on disk. This needs the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`:
 
@@ -82,6 +96,8 @@ gh workflow enable release.yml --repo chitrank2050/kedvio-app
 ```
 
 ## If something goes wrong
+
+**The build failed because of the code.** The tag can't be moved, so fix it and release the next version number.
 
 **The workflow stopped while publishing.** Delete the draft it left on the releases page, then run the workflow again.
 
