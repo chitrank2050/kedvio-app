@@ -183,6 +183,26 @@ def check(executable: Path, root: Path, transaction: bool) -> None:
             assert registrations["opencode"] == "not-configured"
 
 
+def check_moved_folders(executable: Path, root: Path) -> None:
+    """The app reads where Claude Code and Codex keep their settings from these records."""
+    folders = {client: root / "moved" / client for client in ("claude", "codex")}
+    environment = dict(
+        os.environ,
+        HOME=str(root),
+        CLAUDE_CONFIG_DIR=str(folders["claude"]),
+        CODEX_HOME=str(folders["codex"]),
+        KEDVIO_ROOT=str(root / "state"),
+        PATH="/usr/bin:/bin",
+    )
+    for client, folder in folders.items():
+        folder.mkdir(parents=True)
+        subprocess.run(
+            [executable, "optimize", "enable", "--client", client],
+            env=environment, check=True, capture_output=True, timeout=20,
+        )
+        assert (root / "state/receipts" / f"folder-{client}").read_text() == str(folder), client
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
@@ -191,6 +211,8 @@ if __name__ == "__main__":
     engine = arguments.executable.resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="kedvio-workspace-") as scratch:
         check(engine, Path(scratch).resolve(), arguments.transaction)
-    print("Kedvio catalogue, client scope, native preview, stale-plan rejection, recording consent, and optimizer checks passed.")
+    with tempfile.TemporaryDirectory(prefix="kedvio-workspace-") as scratch:
+        check_moved_folders(engine, Path(scratch).resolve())
+    print("Kedvio catalogue, client scope, moved settings folders, native preview, stale-plan rejection, recording consent, and optimizer checks passed.")
     if arguments.transaction:
         print("Context7 install, verification, and removal passed.")

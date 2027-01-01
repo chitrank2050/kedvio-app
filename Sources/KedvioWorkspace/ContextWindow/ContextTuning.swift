@@ -261,8 +261,8 @@ enum ClientSettings {
         var subagentPromptCacheTtl: String?
     }
 
-    static func claude() -> Claude {
-        let url = URL(fileURLWithPath: Home.path + "/.claude/settings.json")
+    static func claude(folder: String = TranscriptClient.claude.folder) -> Claude {
+        let url = URL(fileURLWithPath: folder + "/settings.json")
         guard let data = try? Data(contentsOf: url),
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return Claude() }
@@ -279,9 +279,9 @@ enum ClientSettings {
                 ?? json["subagentPromptCacheTtl"] as? String)
     }
 
-    /// `model_auto_compact_token_limit` from `~/.codex/config.toml`, when set at the top level.
-    static func codexCompactLimit() -> Int? {
-        let url = URL(fileURLWithPath: Home.path + "/.codex/config.toml")
+    /// `model_auto_compact_token_limit` from Codex's `config.toml`, when set at the top level.
+    static func codexCompactLimit(folder: String = TranscriptClient.codex.folder) -> Int? {
+        let url = URL(fileURLWithPath: folder + "/config.toml")
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         for line in text.split(separator: "\n") {
             let trimmed = line.trimmingCharacters(in: .whitespaces)

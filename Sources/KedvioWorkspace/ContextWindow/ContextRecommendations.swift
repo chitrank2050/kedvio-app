@@ -225,7 +225,7 @@ struct ContextCopy: Equatable {
                 help: "Copies /autocompact \(value). Run it in Claude Code to save the window.")
             : ContextCopy(
                 label: "Copy setting", text: "model_auto_compact_token_limit = \(value)",
-                help: "Copies model_auto_compact_token_limit = \(value) for ~/.codex/config.toml.")
+                help: "Copies model_auto_compact_token_limit = \(value) for \(Home.abbreviate(client.folder))/config.toml.")
     }
 }
 
@@ -256,7 +256,7 @@ private struct AdviceCard: View {
     /// Where the current window comes from.
     private var source: String {
         if insight.compactSetting != nil {
-            return client == .claude ? "Set in Claude Code settings" : "Set in ~/.codex/config.toml"
+            return client == .claude ? "Set in Claude Code settings" : "Set in Codex's config.toml"
         }
         return advice.now == nil ? "\(client.name)'s default" : "\(client.name)'s default, as seen when it compacted"
     }
@@ -429,7 +429,8 @@ struct CacheLine: Identifiable, Equatable {
                             ?? "\(scope): \(name(best)) spends the fewest tokens",
                         help:
                             "\(ContextFormat.percent(cache.within5)) of responses came within 5 minutes of the one before, \(ContextFormat.percent(cache.within60)) after 5 to 60 minutes.",
-                        copy: ContextCopy(label: "Copy", text: line, help: "Copies \(line) for ~/.claude/settings.json.")))
+                        copy: ContextCopy(
+                            label: "Copy", text: line, help: "Copies \(line) for \(Home.abbreviate(client.folder))/settings.json.")))
             }
         }
         return change

@@ -122,7 +122,8 @@ struct RTKCommandsPayload: Decodable {
         let inputTokens: Int
         let outputTokens: Int
         let savedTokens: Int
-        let durationMs: Int
+        /// Missing when RTK didn't record it.
+        let durationMs: Int?
         let codexSandbox: Bool
         /// Absent from cores before 0.4.17.
         var excludedFromTotals: Bool? = nil

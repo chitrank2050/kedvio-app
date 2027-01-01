@@ -61,6 +61,8 @@ import Testing
                 """.utf8)
         }
         #expect(try decoder.decode(RTKCommandsPayload.Row.self, from: json("")).excludedFromTotals == nil)
+        let unknown = String(decoding: json(""), as: UTF8.self).replacingOccurrences(of: "\"duration_ms\":5", with: "\"duration_ms\":null")
+        #expect(try decoder.decode(RTKCommandsPayload.Row.self, from: Data(unknown.utf8)).durationMs == nil)
         #expect(try decoder.decode(RTKCommandsPayload.Row.self, from: json(",\"excluded_from_totals\":true")).excludedFromTotals == true)
 
         var small = RecordedEvent(

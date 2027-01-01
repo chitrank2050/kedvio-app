@@ -3,7 +3,24 @@ set -eu
 cd "$(dirname "$0")/.."
 destination="$HOME/Applications/Kedvio.app"
 workspace="$PWD/.build/Kedvio.app"
-mkdir -p "$HOME/Applications"
+mkdir -p "$HOME/Applications" "$HOME/Library/Caches"
+. scripts/lock.sh
+# The same lock as install.sh.
+if ! take_lock "$HOME/Library/Caches/dev.kedvio.install.lock"; then
+    printf 'Kedvio is already being installed. Wait for that to finish, then try again.\n' >&2
+    exit 1
+fi
+for bundle in "$workspace" "$destination"; do
+    if [ -e "$bundle" ]; then
+        test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$bundle/Contents/Info.plist")" = dev.kedvio.workspace
+    fi
+done
+# An install that was cut off can leave the app in a hidden folder.
+for left in "$HOME/Applications"/.kedvio-install.*; do
+    if [ ! -d "$left" ] || [ -L "$left" ]; then continue; fi
+    if [ ! -e "$destination" ] && [ -d "$left/previous.app" ]; then mv "$left/previous.app" "$destination"; fi
+    rm -rf "$left"
+done
 stage=$(mktemp -d "$HOME/Applications/.kedvio-install.XXXXXX")
 installed=
 # Until the new app is in place and verified, the old one goes back.
@@ -17,11 +34,6 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-for bundle in "$workspace" "$destination"; do
-    if [ -e "$bundle" ]; then
-        test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$bundle/Contents/Info.plist")" = dev.kedvio.workspace
-    fi
-done
 # A failing test stops here, before the installed app is touched.
 sh scripts/test.sh
 # A build for this Mac never updates itself, whatever a release left in the environment.
@@ -45,4 +57,4 @@ mv "$stage/Kedvio.app" "$destination"
 codesign --verify --strict --deep "$destination"
 installed=1
 if [ -d "$workspace" ]; then rm -rf "$workspace"; fi
-open "$destination"
+open "$destination" 9>&-

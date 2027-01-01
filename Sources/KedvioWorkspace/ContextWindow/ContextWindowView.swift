@@ -312,6 +312,13 @@ final class ContextWindowState: ObservableObject {
         }
     }
 
+    /// The CLI reads only the folder it was allowed to, so a folder that moved since needs a new OK.
+    nonisolated static func refreshIssue(_ message: String, client: TranscriptClient) -> String {
+        guard message.contains("root differs from transcript consent") else { return message }
+        return
+            "\(client.name) now uses \(Home.abbreviate(client.folder)), and Kedvio was allowed to read another folder. To change it, press Turn off, run `kedvio metrics transcripts --client \(client.rawValue) reset` in a terminal, then allow it again."
+    }
+
     /// Brings each enabled client's counts up to date when asked to, then reads its timeline. Refresh visits a
     /// few files per call, so it repeats while files are left and calls still bring something, up to
     /// the time cap; the next visit carries on. Cancelling stops the running CLI process.
@@ -357,7 +364,7 @@ final class ContextWindowState: ObservableObject {
             } catch {
                 if Task.isCancelled || error is CancellationError { return readings }
                 // Counts already read still show; the page says refresh failed.
-                issue = CLIMessage.text(for: error)
+                issue = refreshIssue(CLIMessage.text(for: error), client: client)
             }
             do {
                 timeline = try await call(

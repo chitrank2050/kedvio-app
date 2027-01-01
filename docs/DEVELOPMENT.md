@@ -20,7 +20,7 @@ The build copies the one on your `PATH` into the app, so first run can install i
 | `sh scripts/setup.sh`                                        | Installs the missing tools and the Git hooks                        |
 | `sh scripts/install-local.sh`                                | Tests, builds, installs and opens the app                           |
 | `sh scripts/build-local.sh <folder>`                         | Builds the app into a folder and leaves the installed one           |
-| `sh scripts/test.sh`                                         | Runs the tests; `--filter Name` runs some of them                   |
+| `sh scripts/test.sh`                                         | Tests the app and `install.sh`; `--filter Name` runs some app tests |
 | `sh scripts/lint.sh`                                         | Runs every formatting and lint check                                |
 | `sh scripts/lint.sh --fix`                                   | Formats every file, then checks                                     |
 | `sh scripts/release.sh <version>`                            | Makes the files of a [release](RELEASING.md), and publishes nothing |

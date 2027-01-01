@@ -154,11 +154,10 @@ enum TranscriptClient: String, CaseIterable, Sendable {
     case claude, codex
 
     var name: String { self == .claude ? "Claude Code" : "Codex" }
-    var root: String { self == .claude ? "~/.claude/projects" : "~/.codex/sessions" }
-
-    var absoluteRoot: String {
-        Home.path + (self == .claude ? "/.claude/projects" : "/.codex/sessions")
-    }
+    /// The folder with its settings.
+    var folder: String { ClientFolder.path(rawValue) }
+    var absoluteRoot: String { folder + (self == .claude ? "/projects" : "/sessions") }
+    var root: String { Home.abbreviate(absoluteRoot) }
 }
 
 extension Tool {

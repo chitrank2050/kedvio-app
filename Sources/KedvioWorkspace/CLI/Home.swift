@@ -16,3 +16,14 @@ enum Home {
         path.hasPrefix(Self.path + "/") ? "~" + path.dropFirst(Self.path.count) : path
     }
 }
+
+/// Where Claude Code or Codex keeps its settings. `CLAUDE_CONFIG_DIR` and `CODEX_HOME` can move
+/// them, but an app opened from the Dock doesn't get those variables, so the CLI records the
+/// folder it was set up in.
+enum ClientFolder {
+    static func path(_ client: String, root: URL = KedvioPaths.root, home: String = Home.path) -> String {
+        let record = root.appendingPathComponent("receipts/folder-\(client)")
+        if let folder = try? String(contentsOf: record, encoding: .utf8), folder.hasPrefix("/") { return folder }
+        return "\(home)/.\(client)"
+    }
+}

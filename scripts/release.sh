@@ -30,12 +30,20 @@ if [ -n "$changes" ]; then
     exit 1
 fi
 
+# Two builds at once would mix their files.
+. scripts/lock.sh
+mkdir -p "$PWD/.build"
+if ! take_lock "$PWD/.build/release.lock"; then
+    printf 'A release is already being built here. Wait for that to finish, then try again.\n' >&2
+    exit 1
+fi
+work=
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
 out="$PWD/.build/release"
 rm -rf "$out"
 mkdir -p "$out"
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-trap 'exit 1' HUP INT TERM
 
 awk -v heading="## $version" '$0 == heading {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > "$out/notes.md"
 if ! grep -q '[^[:space:]]' "$out/notes.md"; then
