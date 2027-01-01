@@ -15,8 +15,8 @@ concurrency:
 jobs:
   swift:
     name: Swift
-    # Only the public repository, where code scanning is available.
-    if: ${{ github.repository == 'chitrank2050/kedvio-app' && !github.event.repository.private }}
+    # Not in forks.
+    if: ${{ github.repository == 'chitrank2050/kedvio-app' }}
     runs-on: macos-26
     timeout-minutes: 60
     permissions:
