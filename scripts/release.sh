@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 
 # The public half of the update key. Installed apps accept only updates signed with the other half,
 # so changing it cuts off everyone who has the app.
-update_key=${KEDVIO_UPDATE_KEY:-}
+update_key=${KEDVIO_UPDATE_KEY:-3atFf4N2CuAfDqJJzIYS3sf+e3uaNLORLuLEHEHap8c=}
 # Kept from the programs the build runs; only the signing step gets it.
 signing_key=${KEDVIO_SIGNING_KEY:-}
 unset KEDVIO_SIGNING_KEY
