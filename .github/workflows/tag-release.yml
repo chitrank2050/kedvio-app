@@ -8,10 +8,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: tag-release
-  cancel-in-progress: false
-
 jobs:
   tag:
     name: Tag and start the release

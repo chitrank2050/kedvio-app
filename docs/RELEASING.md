@@ -70,7 +70,7 @@ If GitHub refused the key, fix the cause and run both blocks again. The key is s
 
 The job that builds and signs can't publish, and the job that publishes never sees the key and runs no code from the repository. Pushing a version tag by hand starts the same release.
 
-To check where a download was built, run `gh attestation verify Kedvio.dmg --repo chitrank2050/kedvio-app`. This works for versions after 0.1.0.
+To check where a download was built, run `gh attestation verify Kedvio.dmg --repo chitrank2050/kedvio-app`. This works for versions that GitHub built after 0.1.0.
 
 ## Without GitHub's build
 
@@ -95,6 +95,6 @@ gh workflow enable release.yml --repo chitrank2050/kedvio-app
 
 **The build failed because of the code.** The tag can't be moved, so fix it and release the next version number.
 
-**A job failed for another reason.** Choose **Re-run failed jobs**. If publishing stopped halfway, first delete the draft it left on the releases page.
+**A job failed for another reason.** Choose **Re-run failed jobs**.
 
 **A release is bad.** Publish a fixed version with a higher number. The button never goes back to a lower one. Until it's ready, mark the version before as the latest release on GitHub, so nobody new gets the bad one.

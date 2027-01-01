@@ -11,7 +11,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -57,19 +57,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
-      checks: read # Read the CI result of the released commit.
+      actions: read # Read the CI result of the released commit.
     steps:
       # CI already tests every commit on main, so the release doesn't run the same tests again.
-      - name: Require passed tests
+      - name: Require a passed CI run on main
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           for attempt in $(seq 1 80); do
-            result="$(gh api --method GET "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
-              -f check_name='Build and test' -f filter=latest \
-              --jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.started_at) | last | .conclusion // "pending"')" ||
-              result=pending
+            result="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
+              -f head_sha="$GITHUB_SHA" -f event=push -f branch=main \
+              --jq '.workflow_runs[0].conclusion // "pending"')" || result=pending
             case "$result" in
               success) echo "CI passed for $GITHUB_SHA."; exit 0 ;;
               pending) ;;
@@ -146,6 +145,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # Checked again here, because a failed run can be repeated after a newer version came out.
+          published="$(gh release list --exclude-drafts --limit 200 --json tagName --jq '.[].tagName')"
+          if [ "$(printf '%s\n%s\n' "$published" "$TAG_NAME" | sort -V | tail -n 1)" != "$TAG_NAME" ]; then
+            echo "::error::A newer version is already published"
+            exit 1
+          fi
+          # A try that stopped halfway leaves a draft, which would block this one.
+          if [ "$(gh release view "$TAG_NAME" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
+            gh release delete "$TAG_NAME" --yes
+          fi
           gh release create "$TAG_NAME" --verify-tag \
             --title "Kedvio ${TAG_NAME#v}" --notes-file notes.md \
             Kedvio.dmg Kedvio.dmg.sha256 appcast.xml

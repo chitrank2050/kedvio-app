@@ -28,7 +28,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # A Mac is slow to get, so changes to text alone don't ask for one to build on.
+      # A Mac is slow to get, so a pull request that changes only text doesn't ask for one. Runs on
+      # main skip nothing, because a release relies on them.
       - name: Compare
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
@@ -44,7 +45,7 @@ jobs:
   test:
     name: Test
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: github.event_name == 'push' || needs.changes.outputs.code == 'true'
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
@@ -61,7 +62,7 @@ jobs:
   build:
     name: Build
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: github.event_name == 'push' || needs.changes.outputs.code == 'true'
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
@@ -95,7 +96,7 @@ jobs:
       - name: Require every job that ran to pass
         env:
           RESULTS: ${{ needs.changes.result }} ${{ needs.test.result }} ${{ needs.build.result }}
-          CODE: ${{ needs.changes.outputs.code }}
+          CODE: ${{ github.event_name == 'push' || needs.changes.outputs.code == 'true' }}
         run: |
           expected="success skipped skipped"
           if [ "$CODE" = true ]; then expected="success success success"; fi
