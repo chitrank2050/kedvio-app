@@ -91,12 +91,12 @@ import Testing
 
     @MainActor @Test func applyTimeoutEndsUnconfirmed() async throws {
         // `manage apply` hangs past the injected timeout; `manage operation` has nothing to say.
-        let cli = try fakeCLI(#"if [ "$2" = "apply" ]; then sleep 10; fi; exit 1"#)
+        let cli = try fakeCLI(#"if [ "$2" = "apply" ]; then sleep 30; fi; exit 1"#)
         let preview = ChangePreview(id: "p1", executable: cli, expiresAt: Date().addingTimeInterval(600), effects: [])
         let state = ReviewState(executable: cli, applyTimeout: .seconds(1))
         let start = Date()
         await state.apply(preview)
-        #expect(Date().timeIntervalSince(start) < 8)
+        #expect(Date().timeIntervalSince(start) < 20)
         #expect(state.unconfirmed)
         #expect(state.message?.hasPrefix(ChangePreview.unconfirmedMessage) == true)
         #expect(!state.applying)

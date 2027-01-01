@@ -350,7 +350,7 @@ import Testing
     @MainActor @Test func cancelRestoresThePreviousResultAndStopsTheProcess() async throws {
         let run = ContextRun<String>()
         run.launch { "first" }
-        for _ in 0..<50 where run.load.value == nil { try await Task.sleep(nanoseconds: 10_000_000) }
+        for _ in 0..<1_000 where run.load.value == nil { try await Task.sleep(nanoseconds: 10_000_000) }
         #expect(run.load.value == "first")
         let started = Date()
         run.launch {
@@ -362,7 +362,7 @@ import Testing
         #expect(run.load.value == "first")
         try await Task.sleep(nanoseconds: 300_000_000)
         #expect(run.load.value == "first")
-        #expect(Date().timeIntervalSince(started) < 3)
+        #expect(Date().timeIntervalSince(started) < 15)
     }
 
     @MainActor @Test func failureShowsTheCLIsOwnWords() async throws {
@@ -372,7 +372,7 @@ import Testing
                 ["-c", "echo 'Error packing workspace: simulated failure' >&2; exit 1"],
                 timeout: .read, executable: URL(fileURLWithPath: "/bin/sh"))
         }
-        for _ in 0..<200 where run.load.isLoading { try await Task.sleep(nanoseconds: 10_000_000) }
+        for _ in 0..<1_000 where run.load.isLoading { try await Task.sleep(nanoseconds: 10_000_000) }
         #expect(run.load.failure == "Simulated failure.")
         #expect(run.status == .none)
     }

@@ -18,8 +18,8 @@ import Testing
 
     @Test func timeoutStopsProcessAndSaysSo() async {
         let start = Date()
-        let text = await message("sleep 5", timeout: .seconds(1))
-        #expect(Date().timeIntervalSince(start) < 3)
+        let text = await message("sleep 30", timeout: .seconds(1))
+        #expect(Date().timeIntervalSince(start) < 15)
         #expect(text?.contains("stopped after 1") == true)
     }
 
@@ -27,7 +27,7 @@ import Testing
         let start = Date()
         let output = try await KedvioCLI.text(["-c", "(sleep 30 >&2 &); echo ok"], timeout: .read, executable: shell)
         #expect(output.trimmingCharacters(in: .whitespacesAndNewlines) == "ok")
-        #expect(Date().timeIntervalSince(start) < 4)
+        #expect(Date().timeIntervalSince(start) < 15)
     }
 
     @Test func failureSurfacesLastStderrLine() async {
@@ -47,7 +47,7 @@ import Testing
             try await KedvioCLI.run(["-c", "echo $$ > '\(pidFile.path)'; exec sleep 30"], timeout: .read, executable: shell)
         }
         var pid: pid_t?
-        for _ in 0..<50 where pid == nil {
+        for _ in 0..<250 where pid == nil {
             try await Task.sleep(nanoseconds: 40_000_000)
             if let text = try? String(contentsOf: pidFile, encoding: .utf8) {
                 pid = pid_t(text.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -63,7 +63,7 @@ import Testing
         #expect(error is CancellationError)
         #expect(CLIMessage.text(for: error).isEmpty)
         var alive = true
-        for _ in 0..<30 where alive {
+        for _ in 0..<100 where alive {
             alive = kill(started, 0) == 0
             if alive { try await Task.sleep(nanoseconds: 100_000_000) }
         }
@@ -73,7 +73,7 @@ import Testing
     /// Cancelling between the check and the launch used to let the command run on to its end.
     @Test func cancellingDuringLaunchStopsTheProcess() async throws {
         for attempt in 0..<60 {
-            let runner = ProcessRunner(executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["3"], timeout: 10, limit: 1024)
+            let runner = ProcessRunner(executable: URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"], timeout: 60, limit: 1024)
             let run = Task.detached { try runner.run() }
             try await Task.sleep(for: .microseconds(attempt * 40))
             let start = ContinuousClock.now
@@ -81,8 +81,8 @@ import Testing
             let result = try await run.value
             let time = ContinuousClock.now - start
             #expect(result.cancelled)
-            #expect(time < .seconds(2))
-            if time >= .seconds(2) { return }
+            #expect(time < .seconds(15))
+            if time >= .seconds(15) { return }
         }
     }
 

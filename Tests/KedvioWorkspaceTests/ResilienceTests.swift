@@ -137,22 +137,31 @@ import Testing
         #expect(ContextPath.footer("~/a;b") == Home.path + "/a;b")
     }
 
+    /// Lets a check go on only once both have started, so checks that run in turn never meet.
+    private actor Meeting {
+        private var arrived = 0
+        func join() async -> Bool {
+            arrived += 1
+            for _ in 0..<1_000 where arrived < 2 { try? await Task.sleep(for: .milliseconds(10)) }
+            return arrived >= 2
+        }
+    }
+
     /// A slow CLI costs one wait, not one per check.
     @MainActor @Test func launchChecksRunSideBySide() async {
+        let meeting = Meeting()
         let state = SetupState(
             readers: SetupReaders(
                 locate: { URL(fileURLWithPath: "/bin/sh") },
                 settings: {
-                    try await Task.sleep(for: .seconds(1))
+                    #expect(await meeting.join())
                     throw CoreCatalogue.Failure.timedOut(1)
                 },
                 integrations: {
-                    try await Task.sleep(for: .seconds(1))
+                    #expect(await meeting.join())
                     throw CoreCatalogue.Failure.timedOut(1)
                 }))
-        let clock = ContinuousClock()
-        let took = await clock.measure { await state.refresh() }
-        #expect(took < .seconds(1.8))
+        await state.refresh()
         #expect(state.checked)
     }
 
