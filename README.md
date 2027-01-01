@@ -33,7 +33,7 @@ It downloads the [latest release](https://github.com/chitrank2050/kedvio-app/rel
 
 An **Update** button appears in the app when there is a new version.
 
-To remove Kedvio, run `~/.local/bin/kedvio uninstall` in Terminal (or `kedvio uninstall`, if you installed the command another way), then quit the app and move it from Applications to the Trash. [Undo and uninstall](https://github.com/chitrank2050/kedvio/blob/main/docs/content/getting-started/undo.md) lists what that removes and what stays.
+To remove Kedvio, run `~/.local/bin/kedvio uninstall` in Terminal (or `kedvio uninstall`, if you installed the command another way), then quit the app and move it from Applications to the Trash. [Undo and uninstall](https://docs.kedvio.chitrankagnihotri.com/getting-started/undo) lists what that removes and what stays.
 
 <details>
 <summary>Download it yourself instead</summary>
@@ -48,16 +48,16 @@ You can also [build it from source](docs/DEVELOPMENT.md).
 
 ## What you can do
 
-| I want to                                                         | Page                                                                                                                                                                                                                                                                             |
-| :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| See what was shortened, when and by how much                      | [Activity](https://github.com/chitrank2050/kedvio/blob/main/docs/content/app/activity.mdx)                                                                                                                                                                                       |
-| See how large my sessions get                                     | [Context window](https://github.com/chitrank2050/kedvio/blob/main/docs/content/app/context-window.md)                                                                                                                                                                            |
-| Turn a tool or MCP server on or off for one agent                 | [Tools, MCP servers and Optimizer](https://github.com/chitrank2050/kedvio/blob/main/docs/content/app/agent-setup.md)                                                                                                                                                             |
-| Outline a file, map a repository, or pack files into one document | [Outlines](https://github.com/chitrank2050/kedvio/blob/main/docs/content/guides/outlines.mdx), [maps](https://github.com/chitrank2050/kedvio/blob/main/docs/content/guides/maps.mdx) and [packs](https://github.com/chitrank2050/kedvio/blob/main/docs/content/guides/packs.mdx) |
-| Read the full version of a shortened output                       | [Artifacts](https://github.com/chitrank2050/kedvio/blob/main/docs/content/guides/shorter-output.mdx#get-the-original-back)                                                                                                                                                       |
-| Find out why something isn't working                              | [Diagnostics](https://github.com/chitrank2050/kedvio/blob/main/docs/content/troubleshooting.md)                                                                                                                                                                                  |
+| I want to                                                         | Page                                                                                                                                                                                                     |
+| :---------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| See what was shortened, when and by how much                      | [Activity](https://docs.kedvio.chitrankagnihotri.com/app/activity)                                                                                                                                       |
+| See how large my sessions get                                     | [Context window](https://docs.kedvio.chitrankagnihotri.com/app/context-window)                                                                                                                           |
+| Turn a tool or MCP server on or off for one agent                 | [Tools, MCP servers and Optimizer](https://docs.kedvio.chitrankagnihotri.com/app/agent-setup)                                                                                                            |
+| Outline a file, map a repository, or pack files into one document | [Outlines](https://docs.kedvio.chitrankagnihotri.com/guides/outlines), [maps](https://docs.kedvio.chitrankagnihotri.com/guides/maps) and [packs](https://docs.kedvio.chitrankagnihotri.com/guides/packs) |
+| Read the full version of a shortened output                       | [Artifacts](https://docs.kedvio.chitrankagnihotri.com/guides/shorter-output#get-the-original-back)                                                                                                       |
+| Find out why something isn't working                              | [Diagnostics](https://docs.kedvio.chitrankagnihotri.com/troubleshooting)                                                                                                                                 |
 
-Savings are estimates of text your agents didn't have to read. They [aren't a measure of your bill](https://github.com/chitrank2050/kedvio/blob/main/docs/content/concepts/measurements.md).
+Savings are estimates of text your agents didn't have to read. They [aren't a measure of your bill](https://docs.kedvio.chitrankagnihotri.com/concepts/measurements).
 
 ## What it changes
 
@@ -72,11 +72,11 @@ Your agents' settings stay as they are until you agree. Before the app turns som
 
 The app reads Kedvio's own records on your Mac, and two settings files that belong to Claude Code and Codex. If you allow it, it also reads the token counts in your conversation logs, but not what was said. There is no account and no telemetry.
 
-The app asks GitHub for a new version when it opens and once a day, and you can turn that off in **Settings › Updates**. A copy you build with `install-local.sh` never asks. The `kedvio` command goes online when it downloads a tool or checks for a new version. [Storage and privacy](https://github.com/chitrank2050/kedvio/blob/main/docs/content/concepts/storage-and-privacy.md) has the details.
+The app asks GitHub for a new version when it opens and once a day, and you can turn that off in **Settings › Updates**. A copy you build with `install-local.sh` never asks. The `kedvio` command goes online when it downloads a tool or checks for a new version. [Storage and privacy](https://docs.kedvio.chitrankagnihotri.com/concepts/storage-and-privacy) has the details.
 
 ## If something doesn't work
 
-Open **Diagnostics** in the app. It checks the command, your agents and each tool, and names the step that fixes a problem. [Troubleshooting](https://github.com/chitrank2050/kedvio/blob/main/docs/content/troubleshooting.md) covers the common ones. Still stuck? [Open an issue](https://github.com/chitrank2050/kedvio-app/issues).
+Open **Diagnostics** in the app. It checks the command, your agents and each tool, and names the step that fixes a problem. [Troubleshooting](https://docs.kedvio.chitrankagnihotri.com/troubleshooting) covers the common ones. Still stuck? [Open an issue](https://github.com/chitrank2050/kedvio-app/issues).
 
 ## Contributing
 

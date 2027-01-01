@@ -4,15 +4,15 @@
 
 The guides for the app and the `kedvio` command are kept together, in the command's repository.
 
-| I want to                                 | Read                                                                                                                 |
-| :---------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
-| Find my way around the app                | [Overview](https://github.com/chitrank2050/kedvio/blob/main/docs/content/app/overview.mdx)                           |
-| Understand the savings it shows           | [Activity](https://github.com/chitrank2050/kedvio/blob/main/docs/content/app/activity.mdx)                           |
-| See how large my sessions get             | [Context window](https://github.com/chitrank2050/kedvio/blob/main/docs/content/app/context-window.md)                |
-| Turn tools and MCP servers on or off      | [Agent setup](https://github.com/chitrank2050/kedvio/blob/main/docs/content/app/agent-setup.md)                      |
-| Know what is stored, and what goes online | [Storage and privacy](https://github.com/chitrank2050/kedvio/blob/main/docs/content/concepts/storage-and-privacy.md) |
-| Fix a problem                             | [Troubleshooting](https://github.com/chitrank2050/kedvio/blob/main/docs/content/troubleshooting.md)                  |
-| Undo everything                           | [Undo and uninstall](https://github.com/chitrank2050/kedvio/blob/main/docs/content/getting-started/undo.md)          |
+| I want to                                 | Read                                                                                          |
+| :---------------------------------------- | :-------------------------------------------------------------------------------------------- |
+| Find my way around the app                | [Overview](https://docs.kedvio.chitrankagnihotri.com/app/overview)                            |
+| Understand the savings it shows           | [Activity](https://docs.kedvio.chitrankagnihotri.com/app/activity)                            |
+| See how large my sessions get             | [Context window](https://docs.kedvio.chitrankagnihotri.com/app/context-window)                |
+| Turn tools and MCP servers on or off      | [Agent setup](https://docs.kedvio.chitrankagnihotri.com/app/agent-setup)                      |
+| Know what is stored, and what goes online | [Storage and privacy](https://docs.kedvio.chitrankagnihotri.com/concepts/storage-and-privacy) |
+| Fix a problem                             | [Troubleshooting](https://docs.kedvio.chitrankagnihotri.com/troubleshooting)                  |
+| Undo everything                           | [Undo and uninstall](https://docs.kedvio.chitrankagnihotri.com/getting-started/undo)          |
 
 ## Working on the app
 

@@ -491,6 +491,6 @@ private struct DestinationCommands: Commands {
 
 /// Where the Help menu and Settings › About point.
 enum HelpLink {
-    static let docs = URL(string: "https://github.com/chitrank2050/kedvio/tree/main/docs")!
+    static let docs = URL(string: "https://docs.kedvio.chitrankagnihotri.com")!
     static let issues = URL(string: "https://github.com/chitrank2050/kedvio/issues")!
 }
