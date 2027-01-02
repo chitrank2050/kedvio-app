@@ -721,6 +721,13 @@ private struct SetupPage: View {
             installed.compare(bundled, options: .numeric) == .orderedAscending
         {
             updateNote(from: installed, to: bundled)
+        } else if done, let cli = setup.cli, let line = TerminalPath.fix(cli: cli) {
+            HStack(spacing: KedvioTheme.Space.m) {
+                Text("Terminal can't find kedvio yet. To use it there, paste this line into Terminal and open a new window.")
+                    .font(KedvioFont.caption).foregroundStyle(KedvioTheme.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                CopyButton(copy: ContextCopy(label: "Copy line", text: line, help: line), small: true)
+            }
         }
     }
 

@@ -181,7 +181,7 @@ private struct TurnOffButton: View {
 }
 
 /// Copies a line and says so in place for a moment.
-private struct CopyButton: View {
+struct CopyButton: View {
     let copy: ContextCopy
     var primary = false
     var small = false

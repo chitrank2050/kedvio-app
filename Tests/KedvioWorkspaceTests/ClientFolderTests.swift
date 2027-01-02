@@ -32,7 +32,8 @@ struct ClientFolderTests {
         defer { try? FileManager.default.removeItem(at: moved) }
         func installed(with folder: String) -> Bool {
             ClientPresence.installed(
-                .claude, home: URL(fileURLWithPath: "/Users/test"), root: moved, hasApp: { _ in false }, hasFolder: { $0.path == folder })
+                .claude, home: URL(fileURLWithPath: "/Users/test"), root: moved, hasApp: { _ in false }, hasFolder: { $0.path == folder },
+                hasProgram: { _ in false })
         }
         #expect(installed(with: "/work/claude"))
         #expect(!installed(with: "/Users/test/.claude"))
@@ -54,5 +55,12 @@ struct ClientFolderTests {
             "Source root differs from transcript consent; disable and reset before changing it.", client: .codex)
         #expect(text.contains("kedvio metrics transcripts --client codex reset"))
         #expect(ContextWindowState.refreshIssue("Timed out", client: .codex) == "Timed out")
+    }
+
+    @Test func historyIsReadFromTheSameHome() {
+        let home = URL(fileURLWithPath: "/Users/test")
+        #expect(KedvioPaths.root(override: nil, home: home).path == "/Users/test/Library/Application Support/Kedvio")
+        #expect(KedvioPaths.root(override: "", home: home).path == "/Users/test/Library/Application Support/Kedvio")
+        #expect(KedvioPaths.root(override: "/work/kedvio", home: home).path == "/work/kedvio")
     }
 }
