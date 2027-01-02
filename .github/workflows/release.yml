@@ -116,7 +116,7 @@ jobs:
     # One at a time, so the check for a newer version can't miss one that is being published.
     concurrency:
       group: publish
-      cancel-in-progress: false
+      queue: max # Releases wait their turn; the default drops all but the newest one waiting.
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
