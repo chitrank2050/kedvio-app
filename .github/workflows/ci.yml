@@ -28,7 +28,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # Macs are slow to get, so a pull request that changes only text skips the Mac test and build.
+      # Macs are slow to get, so a pull request that changes only text skips that job.
       # Runs on main skip nothing, because a release relies on them.
       - name: Compare
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -42,8 +42,9 @@ jobs:
               - '!.github/ISSUE_TEMPLATE/**'
               - '!LICENSE*'
 
-  test:
-    name: Test
+  # Everything that needs a Mac, in one job: Macs can be slow to get, so this waits for one only.
+  mac:
+    name: Mac
     needs: changes
     if: github.event_name == 'push' || needs.changes.outputs.code == 'true'
     runs-on: macos-26
@@ -55,59 +56,55 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Lint Swift
+        run: |
+          command -v swiftlint > /dev/null || brew install --quiet swiftlint
+          sh scripts/lint.sh --swift
 
       - name: Test
         run: sh scripts/test.sh
 
-  build:
-    name: Build
-    needs: changes
-    if: github.event_name == 'push' || needs.changes.outputs.code == 'true'
-    runs-on: macos-26
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
+      # The rest runs even if a test failed, so one run shows everything that's wrong.
       - name: Download the CLI
+        if: ${{ !cancelled() }}
         run: |
           cli=$(sh scripts/fetch-cli.sh "$RUNNER_TEMP/cli")
           echo "KEDVIO_CLI=$cli" >> "$GITHUB_ENV"
 
       - name: Check the CLI answers the way the app expects
+        if: ${{ !cancelled() }}
         run: python3 Tests/check-cli-contract.py "$KEDVIO_CLI"
 
       - name: Build the app
+        if: ${{ !cancelled() }}
         run: sh scripts/build-local.sh "$RUNNER_TEMP/app"
 
   # The name that the rule for main and the release look for.
   app:
     name: Build and test
     if: ${{ always() }}
-    needs: [changes, test, build]
+    needs: [changes, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
       - name: Require every job that ran to pass
         env:
-          RESULTS: ${{ needs.changes.result }} ${{ needs.test.result }} ${{ needs.build.result }}
+          RESULTS: ${{ needs.changes.result }} ${{ needs.mac.result }}
           CODE: ${{ github.event_name == 'push' || needs.changes.outputs.code == 'true' }}
         run: |
-          expected="success skipped skipped"
-          if [ "$CODE" = true ]; then expected="success success success"; fi
+          expected="success skipped"
+          if [ "$CODE" = true ]; then expected="success success"; fi
           if [ "$RESULTS" != "$expected" ]; then
-            echo "::error::Changes, Test and Build finished with: $RESULTS"
+            echo "::error::Look for code changes and Mac finished with: $RESULTS"
             exit 1
           fi
 
+  # Swift is checked in the Mac job.
   lint:
     name: Lint
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -118,10 +115,13 @@ jobs:
           persist-credentials: false
 
       - name: Install the linters
-        run: brew install --quiet actionlint shellcheck swiftlint zizmor
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew install --quiet actionlint shellcheck zizmor
+          echo "$HOMEBREW_PREFIX/bin" >> "$GITHUB_PATH"
 
       - name: Lint
-        run: sh scripts/lint.sh
+        run: sh scripts/lint.sh --text
 
   security:
     name: Secrets and workflows
