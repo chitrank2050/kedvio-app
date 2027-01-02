@@ -2,6 +2,14 @@
 
 What changed for people who use the app. The part for a version is shown on its release page and in the app's update window.
 
+## 0.1.1
+
+The app itself is the same. It comes with version 0.5.12 of the `kedvio` command, which you can install from the app.
+
+- If a tool doesn't run after an update, Kedvio goes back to the version that worked.
+- Activity from sandboxed agents is counted once, even if Kedvio stopped halfway through saving it.
+- OpenCode keeps running if you deleted the `kedvio` command by hand.
+
 ## 0.1.0
 
 The first release of Kedvio for Mac.
