@@ -436,8 +436,12 @@ struct ActivitySources {
 enum KedvioPaths {
     /// The recorded history the Activity pages read.
     static var ledger: URL { root.appendingPathComponent("metrics.jsonl") }
-    static var root: URL {
-        ProcessInfo.processInfo.environment["KEDVIO_ROOT"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
-            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Kedvio")
+    static var root: URL { root(override: ProcessInfo.processInfo.environment["KEDVIO_ROOT"], home: Home.url) }
+
+    /// Under `Home`, like everything else: asking macOS for the folder ignores `HOME`, and would
+    /// show another home's history next to this one's.
+    static func root(override: String?, home: URL) -> URL {
+        if let override, !override.isEmpty { return URL(fileURLWithPath: override) }
+        return home.appendingPathComponent("Library/Application Support/Kedvio")
     }
 }
