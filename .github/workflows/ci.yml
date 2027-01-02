@@ -28,8 +28,8 @@ jobs:
         with:
           persist-credentials: false
 
-      # A Mac is slow to get, so a pull request that changes only text doesn't ask for one. Runs on
-      # main skip nothing, because a release relies on them.
+      # Macs are slow to get, so a pull request that changes only text skips the Mac test and build.
+      # Runs on main skip nothing, because a release relies on them.
       - name: Compare
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
