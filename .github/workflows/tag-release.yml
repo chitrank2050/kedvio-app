@@ -1,0 +1,47 @@
+name: Tag Release
+
+# Merging a pull request from a chore/release-v<version> branch starts that release.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  tag:
+    name: Tag and start the release
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'chore/release-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # Create the version tag.
+      actions: write # Start the release workflow.
+    steps:
+      # A tag made with this token doesn't start workflows, so the release is started by name.
+      - name: Tag the merged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          COMMIT: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+          tag="${BRANCH#chore/release-}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$BRANCH doesn't name a stable version"
+            exit 1
+          fi
+          if existing="$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha 2>/dev/null)"; then
+            if [ "$existing" != "$COMMIT" ]; then
+              echo "::error::$tag already points to another commit"
+              exit 1
+            fi
+          else
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$COMMIT" --silent
+          fi
+          gh workflow run release.yml --ref "$tag"
+          echo "Tagged $COMMIT as $tag and started its release." >> "$GITHUB_STEP_SUMMARY"
